@@ -23,6 +23,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay run` and `clay push` check that the image exists with
   `docker image inspect` instead of piping `docker images` into `grep`, so
   they work on Windows, which has no `grep`.
+- `clay block list --version` and `clay block describe --version` now return
+  `json.MarshalIndent` errors instead of printing and ignoring them.
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands
   and features that exist: the job runner (there is no HTTP runner), the
   GoReleaser download names, and `clay block list` instead of
