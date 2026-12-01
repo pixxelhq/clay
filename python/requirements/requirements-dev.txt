@@ -13,5 +13,4 @@ mkdocstrings-python
 mkdocs-autorefs
 pydantic>=2.4.0
 codespell
-nest_asyncio
 moto

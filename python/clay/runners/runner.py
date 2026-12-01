@@ -364,7 +364,11 @@ class JobRunner(BaseRunner):
         )
 
         try:
-            result = asyncio.get_event_loop().run_until_complete(self._block.infer(inputs=self._inputs))
+            loop = asyncio.new_event_loop()
+            try:
+                result = loop.run_until_complete(self._block.infer(inputs=self._inputs))
+            finally:
+                loop.close()
             wrapped_result = [datatypes.DataWrapper(t) for t in result._outputs_buffer]
             output_dict: Dict[str, datatypes.DataWrapper] = {}
             self._inference_output = wrapped_result  # type: ignore

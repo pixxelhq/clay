@@ -21,7 +21,7 @@ FIXTURES_DIR = Path(__file__).parent
 DUMMY_SPEC_PATH = str(FIXTURES_DIR / "dummy-spec.yml")
 
 
-class TestJobRunner(unittest.IsolatedAsyncioTestCase):
+class TestJobRunner(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Load input JSON once for the whole class, resolving fixture paths
@@ -51,7 +51,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
         shutil.rmtree("./workingdir", ignore_errors=True)
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_read_inputs(self, mock_post) -> None:
+    def test_read_inputs(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -131,7 +131,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_set_outputs(self, mock_post) -> None:
+    def test_set_outputs(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -209,7 +209,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_upload_input_asset(self, mock_post) -> None:
+    def test_upload_input_asset(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -285,7 +285,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_set_output_properties(self, mock_post) -> None:
+    def test_set_output_properties(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200

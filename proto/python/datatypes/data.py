@@ -104,7 +104,7 @@ class DataWrapper(DataWrapperInterface):
         descriptor = proto_cls.DESCRIPTOR
         for field in descriptor.fields:
             # Set default if field has one
-            has_field = proto_cls.HasField(field.name) if field.label != field.LABEL_REPEATED else True
+            has_field = proto_cls.HasField(field.name) if not field.is_repeated else True
             if not has_field and field.has_default_value:
                 if field.enum_type:
                     default_enum = field.enum_type.values_by_number[field.default_value].name
@@ -196,7 +196,7 @@ class DataWrapper(DataWrapperInterface):
             raise FieldNotFoundError(field)
         field_descriptor = self._proto_cls_initialised.DESCRIPTOR.fields_by_name[field]
 
-        if field_descriptor.label == field_descriptor.LABEL_REPEATED:
+        if field_descriptor.is_repeated:
             # handle repeated fields
             # Note: Message.HasField cannot tell you whether a repeated field is set or not.
             # for that you have to check the length
@@ -221,7 +221,7 @@ class DataWrapper(DataWrapperInterface):
         if not hasattr(self._proto_cls_initialised, field):
             return None
         fd = self._proto_cls_initialised.DESCRIPTOR.fields_by_name[field]
-        if fd.label == fd.LABEL_REPEATED:
+        if fd.is_repeated:
             return getattr(self._proto_cls_initialised, field)
         if self._proto_cls_initialised.HasField(field):
             try:

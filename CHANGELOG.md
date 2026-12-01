@@ -14,6 +14,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   image that `clay build` makes.
 
 ### Bug Fixes
+- `pip install pixxel-clay` no longer installs `moto` and `nest_asyncio`,
+  which only Clay's own tests use, or the packages they pull in, such as
+  Werkzeug, `cryptography` and `responses`. Block images are smaller.
+  `requests`, which Clay uses for callbacks and STAC downloads, is now a
+  declared dependency instead of arriving through `moto`.
+- A block run no longer prints `DeprecationWarning`s from Clay or
+  `pixxel-datatypes`: from `asyncio.get_event_loop()` (Python 3.12), protobuf
+  `label()` and `datetime.utcfromtimestamp()`.
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands
   and features that exist: the job runner (there is no HTTP runner), the
   GoReleaser download names, and `clay block list` instead of
