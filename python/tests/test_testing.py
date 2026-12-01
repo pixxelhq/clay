@@ -1,0 +1,87 @@
+# type: ignore
+import os
+import socket
+import sys
+import types
+from typing import Any, Dict
+
+import pytest
+import yaml
+
+import datatypes as T
+from clay import BlockWrapper
+from clay.testing import run_block
+
+SPEC = {
+    "parameters": [{"name": "weight", "type": "int", "default": 5}],
+    "inputs": [
+        {"name": "label", "format": "string", "type": "str", "default": "none"},
+        {"name": "amount", "format": "number", "type": "float"},
+    ],
+    "outputs": [
+        {"name": "scaled", "format": "number", "type": "float"},
+        {"name": "label", "format": "string", "type": "str"},
+    ],
+    "env": {"SCALER_MODE": "fast"},
+}
+
+
+class Scaler(BlockWrapper):
+    def setup(self, weight: int) -> None:
+        self.weight = weight
+        self.mode = os.environ["SCALER_MODE"]
+
+    async def preprocess(self, label: T.String, amount: T.Number) -> Dict[str, Any]:
+        return {"label": label.value, "amount": amount.value}
+
+    async def inference(self, label: str, amount: float) -> Dict[str, Any]:
+        return {"label": f"{label}-{self.mode}", "scaled": amount * self.weight}
+
+    async def postprocess(self, label: str, scaled: float) -> Dict[str, T.Data]:
+        return {
+            "scaled": T.Number(name="scaled", value=str(scaled)),
+            "label": T.String(name="label", value=label),
+        }
+
+
+def test_uses_clay_yaml_defaults_and_returns_plain_values() -> None:
+    assert run_block(Scaler, inputs={"amount": 2}, spec=SPEC) == {"scaled": 10.0, "label": "none-fast"}
+
+
+def test_inputs_and_params_replace_the_defaults() -> None:
+    out = run_block(Scaler, inputs={"amount": 2, "label": "x"}, params={"weight": 3}, spec=SPEC)
+
+    assert out == {"scaled": 6.0, "label": "x-fast"}
+
+
+def test_needs_no_network_and_removes_clay_yaml_env_afterwards(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SCALER_MODE", raising=False)
+    monkeypatch.setattr(socket.socket, "connect", lambda *args: pytest.fail("run_block opened a connection"))
+
+    run_block(Scaler, inputs={"amount": 2}, spec=SPEC)
+
+    assert "SCALER_MODE" not in os.environ
+
+
+def test_reads_clay_yaml_above_the_block_file(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "clay.yaml").write_text(yaml.safe_dump(SPEC))
+    module = types.ModuleType("scaler_project.block")
+    module.__file__ = str(tmp_path / "scaler_project" / "block.py")
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    project_block = type("ProjectScaler", (Scaler,), {"__module__": module.__name__})
+
+    assert run_block(project_block, inputs={"amount": 2}) == {"scaled": 10.0, "label": "none-fast"}
+
+
+def test_names_not_in_clay_yaml_are_errors() -> None:
+    with pytest.raises(ValueError, match=r"declares no input 'amout'; declared: label, amount"):
+        run_block(Scaler, inputs={"amout": 2}, spec=SPEC)
+    with pytest.raises(ValueError, match=r"declares no parameter 'wieght'; declared: weight"):
+        run_block(Scaler, inputs={"amount": 2}, params={"wieght": 3}, spec=SPEC)
+
+
+def test_output_not_in_clay_yaml_is_an_error() -> None:
+    spec = {**SPEC, "outputs": [{"name": "scaled", "format": "number", "type": "float"}]}
+
+    with pytest.raises(ValueError, match=r"returned output 'label', which clay.yaml does not declare"):
+        run_block(Scaler, inputs={"amount": 2}, spec=spec)
