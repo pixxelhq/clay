@@ -27,11 +27,17 @@ clay <command> --help
 
 ### Errors
 
-When a command fails, Clay prints one `error:` line that says what failed and, when it can tell what might be wrong, a `hint:` line with what to do next:
+When a command fails, Clay prints one `error:` line that says what failed and, when it can tell what might be wrong, `hint:` lines with what to do next:
 
 ```console
 error: clay.yaml: apiVersion "0.0.1" is not supported by this version of Clay; supported: clay/v1
-hint: to move an older clay.yaml to clay/v1, see https://pixxelhq.github.io/clay/spec/#moving-to-clayv1; for a newer apiVersion, upgrade Clay
+hint: to move this clay.yaml to clay/v1:
+  1. set apiVersion: clay/v1, and add this first line so that your editor checks the file:
+     # yaml-language-server: $schema=https://pixxelhq.github.io/clay/schema/v1.json
+  2. remove the leading v from version: v1.2.3 becomes 1.2.3
+  3. run 'clay dockerfile': it checks clay.yaml against the schema and lists each key to fix
+  see https://pixxelhq.github.io/clay/spec/#moving-to-clayv1
+hint: for an apiVersion newer than clay/v1, upgrade Clay
 ```
 
 `clay build`, `clay push`, `clay publish` and `clay run` show the full output of Docker as it runs. If Docker fails, Clay names the command and its exit code, and the cause is in the Docker output above:
@@ -176,7 +182,7 @@ With `IMAGE`, `clay push` pushes that image as it is named, and does not need `c
 
 ### Run
 
-Run a block's Docker image locally. Run it in the project folder: it reads `gpu` from `clay.yaml`.
+Run a block's Docker image locally. Run it in the project folder: it reads `gpu` from `clay.yaml`, also when you give `IMAGE`, so the folder needs a `clay/v1` `clay.yaml`.
 
 ```shell
 clay run [IMAGE] [ARGS...] [flags]

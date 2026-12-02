@@ -5,14 +5,18 @@ All notable changes to the Clay SDK and CLI are recorded here. Both artifacts sh
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). Versions follow [PEP 440](https://peps.python.org/pep-0440/) so the same string works for PyPI and for GitHub tags (`v1.9.0`, `v1.9.0rc1`).
 
 ## Unreleased
+Release as 2.0.0: this release breaks existing `clay.yaml` files (see Upgrading).
+
 ### Upgrading
 - Clay stops if `clay.yaml` has no `apiVersion`, or one that it does not
-  support. The only supported value is `clay/v1`, which `clay new` and
-  `clay init` write. To move an older `clay.yaml` (`apiVersion: 0.0.1`): set
-  `apiVersion: clay/v1`, remove the leading `v` from `version`, and run
-  `clay dockerfile` to list the keys to fix. See
-  https://pixxelhq.github.io/clay/spec/#moving-to-clayv1. Images built by an
-  older Clay run as before.
+  support, and prints the steps to move it. The only supported value is
+  `clay/v1`, which `clay new` and `clay init` write. To move an older
+  `clay.yaml` (`apiVersion: 0.0.1`): set `apiVersion: clay/v1`, remove the
+  leading `v` from `version`, and run `clay dockerfile` to list the keys to
+  fix. See https://pixxelhq.github.io/clay/spec/#moving-to-clayv1.
+  `clay run <image>` also reads `clay.yaml` in the current folder, so it needs
+  the same change. Published blocks keep running: the runtime and the
+  registry do not read `apiVersion`.
 
 ### New Features
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags

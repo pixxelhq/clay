@@ -31,7 +31,17 @@ func TestGetConfig_WrongTypeNamesFieldAndExpectedType(t *testing.T) {
 	_, err := GetConfig(projectWithSpec(t, validV1Spec+"gpu: \"yes\"\n"))
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "clay.yaml: gpu: got string, want boolean")
+	assert.Contains(t, err.Error(), "clay.yaml: gpu: must be true or false, not text")
+}
+
+func TestGetConfig_NumericVersionStatesTheVersionRule(t *testing.T) {
+	spec := strings.Replace(validV1Spec, "version: 1.2.3", "version: 1.2", 1)
+
+	_, err := GetConfig(projectWithSpec(t, spec))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "clay.yaml: version: must be a semantic version such as 1.2.3 or 1.2.3-rc1, without a leading v or a +build part")
+	assert.NotContains(t, err.Error(), "quotes")
 }
 
 func TestGetConfig_InvalidYAML(t *testing.T) {
@@ -122,7 +132,16 @@ func TestGetConfig_V1RejectsVersionWithV(t *testing.T) {
 	_, err := GetConfig(projectWithSpec(t, spec))
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "clay.yaml: version: must be a semantic version without a leading v, such as 1.2.3")
+	assert.Contains(t, err.Error(), "clay.yaml: version: must be a semantic version such as 1.2.3 or 1.2.3-rc1, without a leading v or a +build part")
+}
+
+func TestGetConfig_V1RejectsVersionWithBuildPart(t *testing.T) {
+	spec := strings.Replace(validV1Spec, "version: 1.2.3", "version: 1.2.3+build5", 1)
+
+	_, err := GetConfig(projectWithSpec(t, spec))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "clay.yaml: version: must be a semantic version such as 1.2.3 or 1.2.3-rc1, without a leading v or a +build part")
 }
 
 func TestGetConfig_V1ReportsEveryProblem(t *testing.T) {
@@ -136,14 +155,31 @@ func TestGetConfig_V1ReportsEveryProblem(t *testing.T) {
 	assert.Contains(t, err.Error(), "clay.yaml: build.python-version: ")
 }
 
+const migrationHintText = "hint: to move this clay.yaml to clay/v1:\n" +
+	"  1. set apiVersion: clay/v1, and add this first line so that your editor checks the file:\n" +
+	"     # yaml-language-server: $schema=https://pixxelhq.github.io/clay/schema/v1.json\n" +
+	"  2. remove the leading v from version: v1.2.3 becomes 1.2.3\n" +
+	"  3. run 'clay dockerfile': it checks clay.yaml against the schema and lists each key to fix\n" +
+	"  see https://pixxelhq.github.io/clay/spec/#moving-to-clayv1"
+
 func TestGetConfig_MissingAPIVersion(t *testing.T) {
 	spec := strings.Replace(validV1Spec, "apiVersion: clay/v1\n", "", 1)
 
 	_, err := GetConfig(projectWithSpec(t, spec))
 
 	require.Error(t, err)
-	assert.Equal(t, "clay.yaml has no apiVersion\n"+
-		"hint: add apiVersion: clay/v1, see https://pixxelhq.github.io/clay/spec/#moving-to-clayv1", err.Error())
+	assert.Equal(t, "clay.yaml has no apiVersion\n"+migrationHintText, err.Error())
+}
+
+func TestGetConfig_EmptyAPIVersionCountsAsMissing(t *testing.T) {
+	for _, empty := range []string{"apiVersion:", `apiVersion: ""`} {
+		spec := strings.Replace(validV1Spec, "apiVersion: clay/v1", empty, 1)
+
+		_, err := GetConfig(projectWithSpec(t, spec))
+
+		require.Error(t, err, empty)
+		assert.Equal(t, "clay.yaml has no apiVersion\n"+migrationHintText, err.Error(), empty)
+	}
 }
 
 func TestGetConfig_UnsupportedAPIVersion(t *testing.T) {
@@ -153,8 +189,7 @@ func TestGetConfig_UnsupportedAPIVersion(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Equal(t, "clay.yaml: apiVersion \"0.0.1\" is not supported by this version of Clay; supported: clay/v1\n"+
-		"hint: to move an older clay.yaml to clay/v1, see https://pixxelhq.github.io/clay/spec/#moving-to-clayv1; "+
-		"for a newer apiVersion, upgrade Clay", err.Error())
+		migrationHintText+"\nhint: for an apiVersion newer than clay/v1, upgrade Clay", err.Error())
 }
 
 func TestSchemaV1_PublishedCopyMatches(t *testing.T) {

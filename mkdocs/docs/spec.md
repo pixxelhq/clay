@@ -91,7 +91,7 @@ of its `apiVersion` and lists each problem, for example:
 error: clay.yaml does not match the clay/v1 schema:
   clay.yaml: additional properties 'title' not allowed
   clay.yaml: inputs[1].format: value must be one of 'raster', 'vector', 'tabular', 'string', 'number', 'date'
-  clay.yaml: version: must be a semantic version without a leading v, such as 1.2.3
+  clay.yaml: version: must be a semantic version such as 1.2.3 or 1.2.3-rc1, without a leading v or a +build part
 ```
 
 Clay stops if `apiVersion` is missing or is not one that this version of
