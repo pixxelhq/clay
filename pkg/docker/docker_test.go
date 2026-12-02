@@ -345,13 +345,24 @@ func TestCommandError_NeverBareExitStatus(t *testing.T) {
 }
 
 func TestImageExists_LookupFailureShowsDockerMessage(t *testing.T) {
-	fakeDocker(t, "permission denied while listing images", 4)
-	t.Setenv("PATH", os.Getenv("PATH")+":/usr/bin:/bin")
+	fakeDocker(t, "permission denied while inspecting the image", 4)
 
 	err := ImageExists("my-block:0.1.0")
 
 	require.Error(t, err)
-	assert.Equal(t, "docker images failed (exit 4): permission denied while listing images", err.Error())
+	assert.Equal(t, "docker image inspect failed (exit 4): permission denied while inspecting the image", err.Error())
+}
+
+func TestImageExists_Found(t *testing.T) {
+	fakeDocker(t, "", 0)
+
+	assert.NoError(t, ImageExists("my-block:0.1.0"))
+}
+
+func TestImageExists_NoSuchImage(t *testing.T) {
+	fakeDocker(t, "Error response from daemon: No such image: my-block:0.1.0", 1)
+
+	assert.ErrorIs(t, ImageExists("my-block:0.1.0"), ErrDoesNotExists)
 }
 
 func TestCommandError_KilledBySignal(t *testing.T) {

@@ -25,6 +25,14 @@ Get help for any command.
 clay <command> --help
 ```
 
+### Completion
+
+Print a shell completion script for bash, zsh, fish or PowerShell. Run `clay completion <shell> --help` to see how to load it in that shell.
+
+```shell
+source <(clay completion zsh)
+```
+
 ### Errors
 
 When a command fails, Clay prints one `error:` line that says what failed and, when it can tell what might be wrong, a `hint:` line with what to do next:
