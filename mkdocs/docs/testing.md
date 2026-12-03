@@ -27,7 +27,8 @@ This test is for the block that `clay new my-block` creates: `output1` is
 `default` in `clay.yaml`, `5`, and `output1` is `25`.
 
 Call `run_block` from a regular `def` test function, not an `async def` one:
-it runs the block's `async` methods itself.
+it runs the block's `async` methods itself. Called while an event loop is
+running, it raises `RuntimeError`.
 
 ## clay.yaml
 
@@ -43,9 +44,9 @@ out = run_block(MyBlock, inputs={"input1": "a", "input2": 5}, spec="tests/clay-s
 ## Inputs and parameters
 
 - `inputs` gives the value of each input by name. The `format` and `type` of
-  each input come from `clay.yaml`. An input that you leave out gets its
-  `default` from `clay.yaml`; an input without a `default` is not passed to
-  `preprocess`.
+  each input come from `clay.yaml`. As in a job, an input that you give as `""`
+  gets its `default` from `clay.yaml`, and an input that you leave out is not
+  passed to `preprocess`.
 - `params` gives parameter values by name. They replace the `default` of those
   parameters and are converted to the parameter's `type`, as in a job.
 - The [validation rules](spec.md#validation-rules) of the inputs in `clay.yaml`
@@ -54,7 +55,8 @@ out = run_block(MyBlock, inputs={"input1": "a", "input2": 5}, spec="tests/clay-s
   `ValueError`, which lists the declared names.
 
 Files are not downloaded: `run_block` passes an artifact input, such as a
-raster or a vector, to the block as you give it. Use local paths.
+raster or a vector, to the block as you give it. Use local paths, as text or as
+`pathlib.Path`, such as pytest's `tmp_path`.
 
 ## Outputs
 
@@ -81,3 +83,10 @@ raises `ValueError`. A job fails in this case too.
 The variables in the `env` section of `clay.yaml` are set while the block runs,
 unless they are already set, and are removed afterwards. A variable that the
 block itself sets is also removed, so tests do not affect each other.
+
+## Progress and assets
+
+`get_progress` starts at `0`, and `set_progress` and `add_progress` change it, so
+a block that reads its progress works as in a job. As in a job, a progress
+outside `0` to `100`, or lower than the current progress, is ignored. Nothing is
+reported to a callback server. `add_asset` does nothing: no file is uploaded.

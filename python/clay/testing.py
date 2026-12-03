@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Type, Union
 from unittest import mock
 
+import datatypes
 import yaml
 
-import datatypes
 from clay.core import BlockWrapper
 
 SPEC_FILE_NAME = "clay.yaml"
@@ -43,10 +43,11 @@ def run_block(
     Args:
         block_cls: The block class, a subclass of `BlockWrapper`.
         inputs: Input values by input name, for example `{"text": "hello"}`. The
-            format and type of each input come from `clay.yaml`. An input that is
-            not given gets the `default` from `clay.yaml`, if it has one. Artifact
-            inputs, such as rasters, are passed to the block as given, so use
-            local paths.
+            format and type of each input come from `clay.yaml`. As in a job, an
+            input given as `""` gets the `default` from `clay.yaml`, and an input
+            that is not given is not passed to `preprocess`. Artifact inputs, such
+            as rasters, are passed to the block as given, so use local paths;
+            `pathlib.Path` values are accepted.
         params: Parameter values by name. They replace the `default` of those
             parameters in `clay.yaml`, and are converted to the parameter's `type`.
         spec: The block specification: a path to a `clay.yaml`, or the
@@ -61,17 +62,21 @@ def run_block(
         the path that the block returned.
 
     Raises:
+        RuntimeError: `run_block` was called while an event loop is running, for
+            example from an `async def` test.
         FileNotFoundError: No `spec` was given and no `clay.yaml` was found.
         ValueError: `inputs` or `params` name something that `clay.yaml` does
             not declare, an input in `clay.yaml` has no `format`, or the block
             returns an output that `clay.yaml` does not declare.
     """
+    _check_no_running_loop()
     block_spec = _load_spec(block_cls, spec)
     _override_param_defaults(block_spec, params or {})
     block_inputs = _build_inputs(block_spec, inputs or {})
 
     with mock.patch.dict(os.environ):
         block = block_cls(config=block_spec)
+        _bind_runner_hooks(block)
         loop = asyncio.new_event_loop()
         try:
             ctx = loop.run_until_complete(block.infer(inputs=block_inputs))
@@ -79,6 +84,41 @@ def run_block(
             loop.close()
 
     return _plain_outputs(block_spec, ctx._outputs_buffer)
+
+
+def _check_no_running_loop() -> None:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    raise RuntimeError("run_block cannot run inside a running event loop; call it from a regular `def` test")
+
+
+class _LocalRunnerHooks:
+    def __init__(self) -> None:
+        self.progress = 0.0
+
+    def get_progress(self) -> float:
+        return self.progress
+
+    def set_progress(self, progress: float) -> None:
+        if self.progress <= progress <= 100:
+            self.progress = progress
+
+    def add_progress(self, progress_delta: float) -> None:
+        if 0 <= progress_delta <= 100:
+            self.set_progress(self.progress + progress_delta)
+
+    def add_asset(self, file_path: str, io_name: str, is_input: bool = True) -> None:
+        pass
+
+
+def _bind_runner_hooks(block: BlockWrapper) -> None:
+    hooks = _LocalRunnerHooks()
+    block.get_progress = hooks.get_progress
+    block.set_progress = hooks.set_progress
+    block.add_progress = hooks.add_progress
+    block.add_asset = hooks.add_asset
 
 
 def _load_spec(block_cls: Type[BlockWrapper], spec: Union[str, Path, Dict[str, Any], None]) -> Dict[str, Any]:
@@ -129,20 +169,22 @@ def _build_inputs(spec: Dict[str, Any], inputs: Mapping[str, Any]) -> Dict[str, 
     _check_names(inputs, declared, "input")
 
     built: Dict[str, datatypes.DataWrapper] = {}
-    for name, declaration in declared.items():
-        if name in inputs:
-            value = inputs[name]
-        elif "default" in declaration:
-            value = declaration["default"]
-        else:
-            continue
+    for name, value in inputs.items():
+        declaration = declared[name]
         if "format" not in declaration:
             raise ValueError(f"{SPEC_FILE_NAME}: input {name!r} has no format")
+        if isinstance(value, os.PathLike):
+            value = os.fspath(value)
+        if isinstance(value, str) and value == "":
+            value = declaration.get("default", "")
 
         fields = {"name": name, "format": declaration["format"], "type": declaration.get("type", ""), "value": value}
         if "is_artifact" in declaration:
             fields["is_artifact"] = declaration["is_artifact"]
-        built[name] = datatypes.FromDict(fields, wrap=True)  # type: ignore[assignment]
+        typed_input: datatypes.DataWrapper = datatypes.FromDict(fields, wrap=True)  # type: ignore[assignment]
+        if typed_input.get_format() == datatypes.FormatTypes.RASTER.value:
+            typed_input.set_field("stac_url", declaration.get("default", ""))
+        built[name] = typed_input
     return built
 
 
