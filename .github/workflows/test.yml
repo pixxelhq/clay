@@ -76,6 +76,8 @@ jobs:
   first-run:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v4
