@@ -348,6 +348,21 @@ class JobRunner(BaseRunner):
         )
 
     def start(self, **kwargs: Any) -> None:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            self._run(loop)
+        finally:
+            pending_tasks = asyncio.all_tasks(loop)
+            if pending_tasks:
+                for task in pending_tasks:
+                    task.cancel()
+                loop.run_until_complete(asyncio.gather(*pending_tasks, return_exceptions=True))
+            loop.run_until_complete(loop.shutdown_asyncgens())
+            asyncio.set_event_loop(None)
+            loop.close()
+
+    def _run(self, loop: asyncio.AbstractEventLoop) -> None:
         self._logger.info("🎬 starting clay job runner version: %s", clay_version.__VERSION__)
         self._start_time = get_current_utc_time_iso()
 
@@ -364,11 +379,7 @@ class JobRunner(BaseRunner):
         )
 
         try:
-            loop = asyncio.new_event_loop()
-            try:
-                result = loop.run_until_complete(self._block.infer(inputs=self._inputs))
-            finally:
-                loop.close()
+            result = loop.run_until_complete(self._block.infer(inputs=self._inputs))
             wrapped_result = [datatypes.DataWrapper(t) for t in result._outputs_buffer]
             output_dict: Dict[str, datatypes.DataWrapper] = {}
             self._inference_output = wrapped_result  # type: ignore
