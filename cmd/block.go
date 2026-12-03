@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 )
@@ -25,14 +26,14 @@ func BlockCmd() *cobra.Command {
 	return cmd
 }
 
-func resolveClayRegistryHost() (string, error) {
-	if clayRegistryHost != "" {
-		return clayRegistryHost, nil
+func resolveClayRegistryHost(flag string) (string, error) {
+	if flag == "" {
+		flag = os.Getenv("CLAY_REGISTRY_HOST")
 	}
-	if host := os.Getenv("CLAY_REGISTRY_HOST"); host != "" {
-		return host, nil
+	if flag == "" {
+		return "", errors.New("no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST")
 	}
-	return "", errors.New("no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST")
+	return strings.TrimSuffix(flag, "/"), nil
 }
 
 func writePrettyJSON(v any) error {

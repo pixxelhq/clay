@@ -163,6 +163,37 @@ func assertRegistryHostEnvBehavior[T any](t *testing.T, baseArgs []string, wantR
 		assert.Empty(t, out)
 	})
 
+	t.Run("trims trailing slash from --clay-registry flag", func(t *testing.T) {
+		rec, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			respondJSON(t, w, http.StatusOK, registry.RegistryResponse[T]{Data: wantPayload})
+		})
+		t.Setenv("CLAY_REGISTRY_HOST", "")
+
+		args := append(append([]string{}, baseArgs...), "--clay-registry", server.URL+"/")
+		out, err := runViaRoot(t, args...)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{wantRequest}, rec.snapshot())
+		var got T
+		require.NoError(t, json.Unmarshal([]byte(out), &got))
+		assert.Equal(t, wantPayload, got)
+	})
+
+	t.Run("trims trailing slash from CLAY_REGISTRY_HOST", func(t *testing.T) {
+		rec, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			respondJSON(t, w, http.StatusOK, registry.RegistryResponse[T]{Data: wantPayload})
+		})
+		t.Setenv("CLAY_REGISTRY_HOST", server.URL+"/")
+
+		out, err := runViaRoot(t, baseArgs...)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{wantRequest}, rec.snapshot())
+		var got T
+		require.NoError(t, json.Unmarshal([]byte(out), &got))
+		assert.Equal(t, wantPayload, got)
+	})
+
 	t.Run("whitespace-only CLAY_REGISTRY_HOST fails registry URL validation like publish", func(t *testing.T) {
 		t.Setenv("CLAY_REGISTRY_HOST", "   ")
 
@@ -173,6 +204,45 @@ func assertRegistryHostEnvBehavior[T any](t *testing.T, baseArgs []string, wantR
 		assert.Contains(t, err.Error(), "http://")
 		assert.Contains(t, err.Error(), "https://")
 		assert.Empty(t, out)
+	})
+}
+
+func TestResolveClayRegistryHost(t *testing.T) {
+	t.Run("flag wins over CLAY_REGISTRY_HOST and trims trailing slash", func(t *testing.T) {
+		t.Setenv("CLAY_REGISTRY_HOST", "https://env.example.com/")
+
+		got, err := resolveClayRegistryHost("https://flag.example.com/")
+
+		require.NoError(t, err)
+		assert.Equal(t, "https://flag.example.com", got)
+	})
+
+	t.Run("falls back to CLAY_REGISTRY_HOST and trims trailing slash", func(t *testing.T) {
+		t.Setenv("CLAY_REGISTRY_HOST", "https://env.example.com/")
+
+		got, err := resolveClayRegistryHost("")
+
+		require.NoError(t, err)
+		assert.Equal(t, "https://env.example.com", got)
+	})
+
+	t.Run("preserves URL without trailing slash", func(t *testing.T) {
+		t.Setenv("CLAY_REGISTRY_HOST", "https://env.example.com")
+
+		got, err := resolveClayRegistryHost("")
+
+		require.NoError(t, err)
+		assert.Equal(t, "https://env.example.com", got)
+	})
+
+	t.Run("returns missing URL hint when both flag and env are empty", func(t *testing.T) {
+		t.Setenv("CLAY_REGISTRY_HOST", "")
+
+		got, err := resolveClayRegistryHost("")
+
+		require.Error(t, err)
+		assert.Equal(t, "no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST", err.Error())
+		assert.Empty(t, got)
 	})
 }
 
