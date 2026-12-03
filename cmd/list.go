@@ -34,7 +34,7 @@ func ListBlockRegistryCmd() *cobra.Command {
 }
 
 func listBlockRegistryCmd(_ *cobra.Command, _ []string) error {
-	host, err := resolveClayRegistryHost()
+	host, err := resolveClayRegistryHost(clayRegistryHost)
 	if err != nil {
 		return err
 	}

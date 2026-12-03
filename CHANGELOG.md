@@ -64,6 +64,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - A trailing `/` in `--docker-registry` or `CLAY_DOCKER_REGISTRY` is ignored,
   so `clay push` and `clay publish` no longer fail with "invalid reference
   format".
+- A trailing `/` in `--clay-registry` or `CLAY_REGISTRY_HOST` is ignored, so
+  `clay publish`, `clay block list`, and `clay block describe` no longer send
+  double slashes such as `//v1/blocks`.
 - Errors print once, as `error:` followed by a `hint:` line when Clay can
   tell what to do next. Docker output is still shown in full. A failed Docker
   command names the command and its exit code, for example

@@ -33,7 +33,7 @@ func DescribeBlockCmd() *cobra.Command {
 func describeBlockCmd(_ *cobra.Command, args []string) error {
 	blockName := args[0]
 
-	host, err := resolveClayRegistryHost()
+	host, err := resolveClayRegistryHost(clayRegistryHost)
 	if err != nil {
 		return err
 	}
