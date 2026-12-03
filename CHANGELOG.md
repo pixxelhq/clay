@@ -12,6 +12,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   longer needs `clay.yaml`.
 - `clay run` without an image runs `<name>:<version>` from `clay.yaml`, the
   image that `clay build` makes.
+- `preprocess`, `inference` and `postprocess` can be plain `def` as well as
+  `async def`, and a block can mix the two. `clay new` generates plain `def`
+  stages.
 
 ### Bug Fixes
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands

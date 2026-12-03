@@ -23,6 +23,20 @@ A block class has four methods:
 3. `inference`: Runs the block's algorithm.
 4. `postprocess`: Returns the outputs as datatypes.
 
+`preprocess`, `inference` and `postprocess` can each be a plain `def` or an `async def`, and a block can mix the two. Clay runs the three one after another, so `async def` is only needed when a stage awaits other code:
+
+```python
+# Either a plain def:
+def inference(self, raster: datatypes.Raster) -> Dict[str, Any]:
+    ...
+
+# Or an async def, when the stage awaits other code:
+async def inference(self, raster: datatypes.Raster) -> Dict[str, Any]:
+    ...
+```
+
+All three stages run inside Clay's event loop, so a stage cannot call `asyncio.run()` or `loop.run_until_complete()`, directly or through a library that does. Make that stage `async def` and `await` the call instead.
+
 `clay new` generates `ndvi/block.py` with these methods. Replace them with the code below.
 
 ### 1. Define the setup() method.

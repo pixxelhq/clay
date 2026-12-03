@@ -10,10 +10,10 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import datatypes
 import pytest
 import yaml
 
-import datatypes
 from clay import BlockWrapper
 
 
