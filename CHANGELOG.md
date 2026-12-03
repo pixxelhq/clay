@@ -12,6 +12,11 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   longer needs `clay.yaml`.
 - `clay run` without an image runs `<name>:<version>` from `clay.yaml`, the
   image that `clay build` makes.
+- `clay.testing.run_block(MyBlock, inputs={...}, params={...})` runs a block in
+  a test and returns its outputs as plain values, such as `25` instead of
+  `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
+  variables, callback server, storage or network. `BlockWrapper(config=...)`
+  also accepts the specification as a dict.
 
 ### Bug Fixes
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands
