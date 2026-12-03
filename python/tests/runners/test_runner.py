@@ -1,4 +1,5 @@
 # type: ignore
+import asyncio
 import json
 import os
 import pathlib
@@ -21,7 +22,7 @@ FIXTURES_DIR = Path(__file__).parent
 DUMMY_SPEC_PATH = str(FIXTURES_DIR / "dummy-spec.yml")
 
 
-class TestJobRunner(unittest.IsolatedAsyncioTestCase):
+class TestJobRunner(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Load input JSON once for the whole class, resolving fixture paths
@@ -51,7 +52,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
         shutil.rmtree("./workingdir", ignore_errors=True)
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_read_inputs(self, mock_post) -> None:
+    def test_read_inputs(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -131,7 +132,53 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_set_outputs(self, mock_post) -> None:
+    def test_setup_and_inference_share_one_event_loop(self, mock_post) -> None:
+        mock_response = mock.Mock()
+        mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
+        mock_response.status_code = 200
+        mock_post.return_value = mock_response
+
+        class M(BlockWrapper):
+            def __init__(self, config: str, logger: Logger = None) -> None:
+                super().__init__(config, logger)
+
+            def setup(self):
+                self.string_from_setup = asyncio.get_event_loop().create_future()
+
+            async def preprocess(self, string, raster, vector) -> Any:
+                return {"raster": raster, "string": string, "vector": vector}
+
+            async def inference(self, raster, string, vector) -> None:
+                self.unawaited_task = asyncio.create_task(asyncio.sleep(60))
+                asyncio.get_running_loop().call_soon(self.string_from_setup.set_result, "this is hello")
+                return {"raster": "./clipped.tiff", "string": await self.string_from_setup, "vector": vector}
+
+            async def postprocess(self, raster, string, vector) -> Any:
+                return {
+                    "result": datatypes.Raster(
+                        format=datatypes.Format.raster, type="url", is_artifact=True, name="result", value=raster
+                    ),
+                    "string": datatypes.String(
+                        format=datatypes.Format.string, type="str", is_artifact=False, name="string", value=string
+                    ),
+                    "vector": datatypes.Vector(
+                        format=datatypes.Format.vector, type="url", is_artifact=True, name="vector", value=vector.value
+                    ),
+                }
+
+        with mock_aws(), mock.patch.dict(os.environ, self.mock_env_vars):
+            conn = boto3.resource("s3", region_name="us-east-2")
+            conn.create_bucket(
+                Bucket="workingdir",
+                CreateBucketConfiguration={"LocationConstraint": "us-east-2"},
+            )
+            runner = JobRunner("dummy", M, {"config": DUMMY_SPEC_PATH}, DUMMY_SPEC_PATH, None)
+            runner.start()
+
+            assert runner._block.unawaited_task.cancelled()
+
+    @mock.patch("clay.callback.http_callback.requests.Session.post")
+    def test_set_outputs(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -209,7 +256,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_upload_input_asset(self, mock_post) -> None:
+    def test_upload_input_asset(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200
@@ -285,7 +332,7 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
             env_patcher.stop()
 
     @mock.patch("clay.callback.http_callback.requests.Session.post")
-    async def test_set_output_properties(self, mock_post) -> None:
+    def test_set_output_properties(self, mock_post) -> None:
         mock_response = mock.Mock()
         mock_response.json.return_value = {"data": {"successful_update": "True", "updated_fields": {}, "err": ""}}
         mock_response.status_code = 200

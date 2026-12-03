@@ -79,7 +79,7 @@ def test_infer_surfaces_typed_values_from_proto(typed_config: str) -> None:
         "flag": _wrap("flag", "string", "bool", True),
         "label": _wrap("label", "string", "str", "hello"),
     }
-    asyncio.get_event_loop().run_until_complete(block.infer(inputs=inputs))
+    asyncio.run(block.infer(inputs=inputs))
 
     assert block.result == 25
     assert block.captured == {"num": 5, "ratio": 1.5, "flag": True, "label": "hello"}

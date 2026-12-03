@@ -5,7 +5,7 @@ import logging.config
 import logging.handlers
 import sys
 import warnings
-from datetime import datetime
+from datetime import datetime, timezone
 from logging import Logger
 from typing import Any, Callable, Optional, TypeVar, Union
 
@@ -52,7 +52,7 @@ class JSONFormatter(logging.Formatter):
 
         :return: Formatted UTC time
         """
-        ct = datetime.utcfromtimestamp(record.created)
+        ct = datetime.fromtimestamp(record.created, timezone.utc).replace(tzinfo=None)
         if datefmt:
             return ct.strftime(datefmt)
         else:

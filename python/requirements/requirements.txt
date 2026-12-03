@@ -2,6 +2,5 @@ pyyaml
 pydantic>=2.4.0
 boto3>=1.28.0
 jq
-nest_asyncio
-moto
-pixxel-datatypes
+requests
+pixxel-datatypes>=1.1.1
