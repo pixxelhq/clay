@@ -3,10 +3,9 @@ import datetime as _dt
 import re
 import typing
 from enum import Enum
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Union
 
 from google.protobuf.json_format import MessageToDict, MessageToJson, ParseDict
-from typing_extensions import Optional, Union
 
 from . import data_pb2
 from . import data_pb2 as gen_types
