@@ -26,9 +26,11 @@ A block class has four methods:
 `preprocess`, `inference` and `postprocess` can each be a plain `def` or an `async def`, and a block can mix the two. Clay runs the three one after another, so `async def` is only needed when a stage awaits other code:
 
 ```python
+# Either a plain def:
 def inference(self, raster: datatypes.Raster) -> Dict[str, Any]:
     ...
 
+# Or an async def, when the stage awaits other code:
 async def inference(self, raster: datatypes.Raster) -> Dict[str, Any]:
     ...
 ```
