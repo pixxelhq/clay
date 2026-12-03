@@ -35,6 +35,8 @@ async def inference(self, raster: datatypes.Raster) -> Dict[str, Any]:
     ...
 ```
 
+All three stages run inside Clay's event loop, so a stage cannot call `asyncio.run()` or `loop.run_until_complete()`, directly or through a library that does. Make that stage `async def` and `await` the call instead.
+
 `clay new` generates `ndvi/block.py` with these methods. Replace them with the code below.
 
 ### 1. Define the setup() method.
