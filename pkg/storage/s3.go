@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"fmt"
+	"mime"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,10 +28,15 @@ type s3Client interface {
 	ListObjectsV2PagesWithContext(ctx context.Context, input *s3.ListObjectsV2Input, fn func(*s3.ListObjectsV2Output, bool) bool, opts ...request.Option) error
 }
 
+// s3Uploader interface for testing
+type s3Uploader interface {
+	UploadWithContext(ctx aws.Context, input *s3manager.UploadInput, opts ...func(*s3manager.Uploader)) (*s3manager.UploadOutput, error)
+}
+
 // S3Provider implements Provider interface for AWS S3
 type S3Provider struct {
 	client     s3Client
-	uploader   *s3manager.Uploader
+	uploader   s3Uploader
 	downloader *s3manager.Downloader
 	bucket     string
 }
@@ -71,9 +77,10 @@ func (p *S3Provider) Upload(ctx context.Context, localPath, remotePath string) e
 	key := p.normalizeKey(remotePath)
 
 	_, err = p.uploader.UploadWithContext(ctx, &s3manager.UploadInput{
-		Bucket: aws.String(p.bucket),
-		Key:    aws.String(key),
-		Body:   file,
+		Bucket:      aws.String(p.bucket),
+		Key:         aws.String(key),
+		Body:        file,
+		ContentType: aws.String(contentTypeFor(localPath)),
 	})
 
 	if err != nil {
@@ -81,6 +88,15 @@ func (p *S3Provider) Upload(ctx context.Context, localPath, remotePath string) e
 	}
 
 	return nil
+}
+
+// contentTypeFor returns the MIME type for the file extension of path.
+// Without it, S3 stores the object as binary/octet-stream.
+func contentTypeFor(path string) string {
+	if t := mime.TypeByExtension(strings.ToLower(filepath.Ext(path))); t != "" {
+		return t
+	}
+	return "application/octet-stream"
 }
 
 // UploadDirectory uploads all files in a directory to S3
