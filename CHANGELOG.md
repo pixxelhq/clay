@@ -12,6 +12,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   longer needs `clay.yaml`.
 - `clay run` without an image runs `<name>:<version>` from `clay.yaml`, the
   image that `clay build` makes.
+- `preprocess`, `inference` and `postprocess` can be plain `def` as well as
+  `async def`, and a block can mix the two. `clay new` generates plain `def`
+  stages.
 - `clay completion bash|zsh|fish|powershell` prints a shell completion script.
 - `clay.testing.run_block(MyBlock, inputs={...}, params={...})` runs a block in
   a test and returns its outputs as plain values, such as `25` instead of

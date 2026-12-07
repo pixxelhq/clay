@@ -1,4 +1,4 @@
-import asyncio
+import inspect
 import logging
 import os
 from abc import abstractmethod
@@ -6,6 +6,7 @@ from functools import cached_property
 from logging import Logger
 from typing import (
     Any,
+    Callable,
     Dict,
     List,
     Optional,
@@ -39,13 +40,16 @@ class InferenceCtx:
         self._outputs_buffer.append(val)
 
 
+async def _run_stage(stage: Callable[..., Any], kwargs: Dict[str, Any]) -> Any:
+    result = stage(**kwargs)
+    return await result if inspect.isawaitable(result) else result
+
+
 class BlockWrapper:
     """The base class that wraps all user defined blocks. Every user defined block is expected
     to inherit this class. This enforces a defined structure on the user and ensures proper
     integration with execution modes.
     """
-
-    __OVERRIDABLE_FUNCS__: List[str] = ["preprocess", "inference", "postprocess"]
 
     def __init__(
         self,
@@ -91,16 +95,6 @@ class BlockWrapper:
     @cached_property
     def wrap_inputs(self) -> bool:
         return False
-
-    def __init_subclass__(cls) -> None:
-        """Ensures all functions defined in __OVERRIDABLE_FUNCS__ are coroutines
-        even when they are overriden in subclasses
-        """
-        for of in cls.__OVERRIDABLE_FUNCS__:
-            func = getattr(cls, of, None)
-            assert asyncio.iscoroutinefunction(
-                func
-            ), f"{of} is not a coroutine. Method signatures should start with `async def` instead of `def`"
 
     def setup(self, *args: Any, **kwargs: Any) -> None:
         """Abstract method that is to be overriden in the user block.
@@ -166,7 +160,7 @@ class BlockWrapper:
     def set_disclaimer(self, disclaimerMsg: str) -> None:
         pass
 
-    async def preprocess(self, *args: Any, **kwargs: Any) -> Any:
+    def preprocess(self, *args: Any, **kwargs: Any) -> Any:
         """The preprocess abstract method. This the first method that the block
         needs to *compulsorily* override.
 
@@ -196,7 +190,7 @@ class BlockWrapper:
         """
         raise NotImplementedError
 
-    async def inference(self, *args: Any, **kwargs: Any) -> Any:
+    def inference(self, *args: Any, **kwargs: Any) -> Any:
         """The inference abstact method. This is the second method that the user is **compulsorily**
         required to define.
 
@@ -214,7 +208,7 @@ class BlockWrapper:
         """
         raise NotImplementedError
 
-    async def postprocess(self, *args: Any, **kwargs: Any) -> Dict[str, datatypes.Data]:
+    def postprocess(self, *args: Any, **kwargs: Any) -> Any:
         """The postprocess abstract method. This is the third method that the user is **compulsorily**
         required to defined.
 
@@ -228,7 +222,7 @@ class BlockWrapper:
             NotImplementedError: Raised during runtime if the method is not defined.
 
         Returns:
-            Dict[str, datatypes.Data]: Returns a dict of values.
+            Any: Returns a dict of values.
         """
         raise NotImplementedError
 
@@ -278,9 +272,9 @@ class BlockWrapper:
                 d[key] = value.typed_view()
 
         _inf_ctx = InferenceCtx()
-        _return_vals = await self.preprocess(**d)
-        _return_vals = await self.inference(**_return_vals)
-        _return_vals = await self.postprocess(**_return_vals)
+        _return_vals = await _run_stage(self.preprocess, d)
+        _return_vals = await _run_stage(self.inference, _return_vals)
+        _return_vals = await _run_stage(self.postprocess, _return_vals)
 
         assert isinstance(_return_vals, dict), "postprocess can only return a dict"
 
