@@ -8,6 +8,7 @@ import datatypes
 
 EXPECTED_VALUE = {"int": "an integer", "float": "a number", "bool": "true or false", "boolean": "true or false"}
 FORMATS = {f.value for f in datatypes.FormatTypes}
+_UNREADABLE = object()
 
 
 class InputError(ValueError):
@@ -45,6 +46,7 @@ def accepted_inputs(preprocess: Callable[..., Any]) -> Optional[Set[str]]:
 
 def resolve_inputs(
     document: Any,
+    assignments: Iterable[str],
     declared: Dict[str, Dict[str, Any]],
     required: Iterable[str] = (),
     accepted: Optional[Iterable[str]] = None,
@@ -52,7 +54,8 @@ def resolve_inputs(
     """Return the input list for the job runner.
 
     `document` is the parsed input JSON: the list of input objects, or an object with one key
-    for each input name. Inputs that are empty get the `default:` from clay.yaml, and so do inputs that
+    for each input name. `assignments` are `--input name=value` flags; they override the
+    document. Inputs that are empty get the `default:` from clay.yaml, and so do inputs that
     are left out when they are in `accepted` (all inputs when `accepted` is None).
 
     Raises:
@@ -60,6 +63,8 @@ def resolve_inputs(
     """
     errors: List[str] = []
     given = _inputs_from_document(document, errors)
+    for assignment in assignments:
+        _assign(assignment, given, declared, errors)
     _fill_from_spec(given, declared, None if accepted is None else set(accepted))
     errors += _check(given, declared, required)
     if errors:
@@ -89,6 +94,36 @@ def _inputs_from_document(document: Any, errors: List[str]) -> Dict[str, Dict[st
     return given
 
 
+def _assign(
+    assignment: str, given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]], errors: List[str]
+) -> None:
+    path, sep, raw = assignment.partition("=")
+    name, *keys = path.split(".")
+    if not sep or not name or not all(keys):
+        errors.append(f'--input "{assignment}" must be name=value or name.field=value')
+        return
+
+    if raw.startswith("@"):
+        value = _load_json_file(raw[1:], assignment, errors)
+        if value is _UNREADABLE:
+            return
+        if not keys and _is_input_object(value):
+            given[name] = {**value, "name": name}
+            return
+    elif keys or _expects_json(declared.get(name)):
+        value = _json_or_text(raw)
+    else:
+        value = raw
+
+    target = given.setdefault(name, {"name": name})
+    for key in (keys or ["value"])[:-1]:
+        target = target.setdefault(key, {})
+        if not isinstance(target, dict):
+            errors.append(f'--input "{assignment}": {path} is inside a field that is not an object')
+            return
+    target[(keys or ["value"])[-1]] = value
+
+
 def _is_input_object(value: Any) -> bool:
     """An object with a "value" key holds the fields of an input; any other JSON is the value itself."""
     return isinstance(value, dict) and "value" in value
@@ -99,6 +134,28 @@ def _with_text_value(entry: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(entry.get("value"), (dict, list)):
         return {**entry, "value": json.dumps(entry["value"])}
     return entry
+
+
+def _expects_json(declaration: Optional[Dict[str, Any]]) -> bool:
+    return bool(declaration) and str(declaration.get("type") or "").lower() in EXPECTED_VALUE
+
+
+def _json_or_text(raw: str) -> Any:
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return raw
+
+
+def _load_json_file(path: str, assignment: str, errors: List[str]) -> Any:
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except OSError as e:
+        errors.append(f'--input "{assignment}": cannot read {path}: {e.strerror}')
+    except json.JSONDecodeError as e:
+        errors.append(f'--input "{assignment}": {path} is not valid JSON: {e}')
+    return _UNREADABLE
 
 
 def _fill_from_spec(

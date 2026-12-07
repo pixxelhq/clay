@@ -22,7 +22,7 @@ var (
 	buildArgs      []string
 	platform       []string
 	envVars        []string
-	inputJSON      string
+	inputs         []string
 	inputURI       string
 )
 
@@ -300,10 +300,15 @@ func runDockerImageCmd() *cobra.Command {
 			[args...] are passed to the container. They need [image] before
 			them, or the first one is taken as the image. Put -- before flags
 			for the block, such as -- --help, so that clay run does not read them.
+
+			Inputs are checked against the image's clay.yaml before the block
+			starts, and inputs that are left out get their default. Local files
+			in --input are mounted read-only into the container.
 		`),
 		Example: heredoc.Doc(`
-			clay run --input "$(cat tests/sample_block_inputs.json)"
-			clay run my-block:0.1.0 --input '[{"name":"raster","value":"s3://..."}]'
+			clay run --input text="I love it" --input scale=1
+			clay run my-block:0.1.0 --input input1=./scene.tif --input 'input1.properties.bands=["B4","B3","B2"]'
+			clay run --input input1=@input1.json
 			clay run my-block:0.1.0 -- --help
 		`),
 		RunE: runImage,
@@ -311,7 +316,7 @@ func runDockerImageCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringArrayVarP(&envVars, "env", "e", []string{}, "Set environment variables (format: KEY=VALUE)")
-	cmd.Flags().StringVar(&inputJSON, "input", "", "JSON input array to pass to the block")
+	cmd.Flags().StringArrayVar(&inputs, "input", []string{}, "Set an input: name=value, name.field=value or name=@file.json; can be repeated. A JSON list of inputs is also accepted")
 	cmd.Flags().StringVar(&inputURI, "input-uri", "", "URI to input JSON (e.g. s3://bucket/path/input.json)")
 
 	return cmd
@@ -334,19 +339,18 @@ func runImage(cmd *cobra.Command, args []string) error {
 
 	image := imageToRun(args, cfg)
 
-	// Pass --input / --input-uri flags through to the container entrypoint
+	blockInputs, err := newRunInputs(inputs, inputURI)
+	if err != nil {
+		return err
+	}
 	var containerArgs []string
 	if len(args) > 1 {
 		containerArgs = args[1:]
 	}
-	if inputJSON != "" {
-		containerArgs = append(containerArgs, "--input", inputJSON)
-	}
-	if inputURI != "" {
-		containerArgs = append(containerArgs, "--input-uri", inputURI)
-	}
+	containerArgs = append(containerArgs, blockInputs.args...)
 
-	return docker.Run(image, containerArgs, envVars, cfg)
+	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts}
+	return docker.Run(image, containerArgs, opts, cfg)
 }
 
 func imageToRun(args []string, cfg *config.Config) string {

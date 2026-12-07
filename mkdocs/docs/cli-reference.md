@@ -198,12 +198,24 @@ clay run [IMAGE] [ARGS...] [flags]
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-e, --env` | Set environment variables (`KEY=VALUE` format) | — |
-| `--input` | JSON input array to pass to the block | — |
+| `--input` | Set an input: `name=value`, `name.field=value` or `name=@file.json`. Can be repeated. A JSON list of inputs is also accepted | — |
 | `--input-uri` | URI of the input JSON, for example `s3://bucket/path/input.json` | — |
 
-For example, `clay run --input "$(cat tests/sample_block_inputs.json)"` runs the image that `clay build` made. See [Passing input](env-requirements.md#2-passing-input-input-and-input-uri).
+The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default` when `preprocess()` takes them. For example, in the project folder:
 
-Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags.
+```shell
+clay run --input text="I love it" --input scale=1
+clay run --input "$(cat tests/sample_block_inputs.json)"
+```
+
+Local files are mounted read-only into the container under `/clay/host/`, and the block gets their path in the container. This applies to:
+
+- `--input name=@file.json`, when the file exists;
+- `--input name=value`, when `value` is an existing file or folder and contains a `/` or `\` or has an extension, such as `./scene.tif`. A plain word such as `positive` is passed as text.
+
+URIs such as `s3://` are passed unchanged.
+
+Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-uri).
 
 If `gpu: true` is set in `clay.yaml`, the container runs with `--gpus all`. This needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 

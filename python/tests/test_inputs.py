@@ -29,19 +29,75 @@ def _by_name(inputs):
     return {i["name"]: i for i in inputs}
 
 
+def test_name_value_flags_give_the_same_inputs_as_the_old_json_list() -> None:
+    from_flags = resolve_inputs(None, ["text=I love it", "scale=1"], DECLARED)
+
+    assert _by_name(from_flags) == _by_name(resolve_inputs(OLD_FORMAT, [], DECLARED))
+
+
+def test_the_spec_type_decides_how_a_value_is_read() -> None:
+    declared = {**DECLARED, "id": {"name": "id", "format": "string", "type": "str"}}
+
+    inputs = _by_name(resolve_inputs(None, ["id=123", "scale=7", "text=[1]"], declared))
+
+    assert inputs["id"]["value"] == "123"
+    assert inputs["scale"]["value"] == 7
+    assert inputs["text"]["value"] == "[1]"
+
+
+def test_dotted_paths_set_nested_fields() -> None:
+    inputs = _by_name(
+        resolve_inputs(
+            None,
+            [
+                "text=x",
+                "image=s3://bucket/scene.tif",
+                'image.properties.bands=["B4","B3","B2"]',
+                "image.properties.dtype=uint16",
+            ],
+            DECLARED,
+        )
+    )
+
+    assert inputs["image"]["value"] == "s3://bucket/scene.tif"
+    assert inputs["image"]["properties"] == {"bands": ["B4", "B3", "B2"], "dtype": "uint16"}
+    assert inputs["image"]["format"] == "raster"
+    assert inputs["image"]["is_artifact"] is True
+
+
+def test_at_file_loads_the_whole_input_object(tmp_path) -> None:
+    image = tmp_path / "image.json"
+    image.write_text(json.dumps({"value": "s3://bucket/scene.tif", "properties": {"bands": ["B4"]}}))
+
+    inputs = _by_name(resolve_inputs(None, ["text=x", f"image=@{image}"], DECLARED))
+
+    assert inputs["image"] == {
+        "name": "image",
+        "value": "s3://bucket/scene.tif",
+        "properties": {"bands": ["B4"]},
+        "format": "raster",
+        "type": "url",
+        "is_artifact": True,
+    }
+
+
 AOI = {"type": "FeatureCollection", "features": []}
 VECTOR = {"aoi": {"name": "aoi", "format": "vector", "type": "url", "default": "s3://b/aoi.geojson"}}
 
 
-def test_an_object_without_a_value_key_is_the_value_itself() -> None:
-    from_document = resolve_inputs({"aoi": AOI}, VECTOR)
+def test_an_object_without_a_value_key_is_the_value_itself(tmp_path) -> None:
+    geojson = tmp_path / "aoi.geojson"
+    geojson.write_text(json.dumps(AOI))
 
-    assert from_document[0]["value"] == json.dumps(AOI)
+    from_document = resolve_inputs({"aoi": AOI}, [], VECTOR)
+    from_file = resolve_inputs(None, [f"aoi=@{geojson}"], VECTOR)
+
+    assert from_document[0]["value"] == from_file[0]["value"] == json.dumps(AOI)
     assert from_document[0]["type"] == "url"
 
 
 def test_an_input_left_out_gets_its_default_only_if_preprocess_takes_it() -> None:
-    inputs = resolve_inputs({"text": "x"}, DECLARED, accepted={"self", "text"})
+    inputs = resolve_inputs({"text": "x"}, [], DECLARED, accepted={"self", "text"})
 
     assert [i["name"] for i in inputs] == ["text"]
 
@@ -62,16 +118,23 @@ def test_accepted_inputs_are_the_preprocess_arguments() -> None:
 def test_an_object_document_is_short_for_the_old_list() -> None:
     document = {"text": "I love it", "scale": {"value": 1}}
 
-    assert _by_name(resolve_inputs(document, DECLARED)) == _by_name(resolve_inputs(OLD_FORMAT, DECLARED))
+    assert _by_name(resolve_inputs(document, [], DECLARED)) == _by_name(resolve_inputs(OLD_FORMAT, [], DECLARED))
+
+
+def test_flags_override_the_document() -> None:
+    inputs = _by_name(resolve_inputs({"text": "from file", "scale": 2}, ["text=from flag"], DECLARED))
+
+    assert inputs["text"]["value"] == "from flag"
+    assert inputs["scale"]["value"] == 2
 
 
 def test_an_input_left_out_or_empty_gets_the_clay_yaml_default() -> None:
-    assert _by_name(resolve_inputs({"text": "x"}, DECLARED))["scale"]["value"] == 1
-    assert _by_name(resolve_inputs({"text": "x", "scale": ""}, DECLARED))["scale"]["value"] == 1
+    assert _by_name(resolve_inputs({"text": "x"}, [], DECLARED))["scale"]["value"] == 1
+    assert _by_name(resolve_inputs({"text": "x", "scale": ""}, [], DECLARED))["scale"]["value"] == 1
 
 
 def test_the_old_empty_default_input_list_is_no_input() -> None:
-    assert resolve_inputs([{}], DECLARED) == [
+    assert resolve_inputs([{}], [], DECLARED) == [
         {"name": "scale", "value": 1, "format": "number", "type": "int"},
     ]
 
@@ -79,30 +142,31 @@ def test_the_old_empty_default_input_list_is_no_input() -> None:
 def test_the_old_format_keeps_the_format_and_type_it_was_sent_with() -> None:
     sent = [{"name": "scale", "format": "number", "type": "float", "value": 1.5}]
 
-    assert resolve_inputs(sent, DECLARED)[0]["type"] == "float"
+    assert resolve_inputs(sent, [], DECLARED)[0]["type"] == "float"
 
 
 @pytest.mark.parametrize(
-    "document, required, error",
+    "document, flags, required, error",
     [
-        ({"txt": "x"}, [], 'unknown input "txt" (declared: text, scale, image)'),
-        (None, ["text"], 'missing required input "text"'),
-        ({"scale": "abc"}, [], 'input "scale" must be an integer, got "abc"'),
-        ({"scale": 1.5}, [], 'input "scale" must be an integer, got 1.5'),
-        ("text", [], "input JSON must be a list of inputs or an object with one key for each input"),
-        ([{"value": 1}], [], "input 0 has no name"),
+        ({"txt": "x"}, [], [], 'unknown input "txt" (declared: text, scale, image)'),
+        (None, [], ["text"], 'missing required input "text"'),
+        ({"scale": "abc"}, [], [], 'input "scale" must be an integer, got "abc"'),
+        ({"scale": 1.5}, [], [], 'input "scale" must be an integer, got 1.5'),
+        (None, ["text"], [], '--input "text" must be name=value or name.field=value'),
+        ("text", [], [], "input JSON must be a list of inputs or an object with one key for each input"),
+        ([{"value": 1}], [], [], "input 0 has no name"),
     ],
 )
-def test_each_problem_gives_one_line(document, required, error) -> None:
+def test_each_problem_gives_one_line(document, flags, required, error) -> None:
     with pytest.raises(InputError) as raised:
-        resolve_inputs(document, DECLARED, required)
+        resolve_inputs(document, flags, DECLARED, required)
 
     assert raised.value.errors == [error]
 
 
 def test_all_problems_are_reported_together() -> None:
     with pytest.raises(InputError) as raised:
-        resolve_inputs({"txt": "x", "scale": "abc"}, DECLARED, ["text"])
+        resolve_inputs({"txt": "x", "scale": "abc"}, [], DECLARED, ["text"])
 
     assert raised.value.errors == [
         'unknown input "txt" (declared: text, scale, image)',
@@ -114,12 +178,12 @@ def test_all_problems_are_reported_together() -> None:
 def test_an_empty_value_without_a_default_is_passed_as_before() -> None:
     declared = {"scale": {"name": "scale", "format": "number", "type": "int"}}
 
-    assert resolve_inputs({"scale": ""}, declared)[0]["value"] == ""
+    assert resolve_inputs({"scale": ""}, [], declared)[0]["value"] == ""
 
 
 def test_an_input_without_a_format_is_an_error() -> None:
     with pytest.raises(InputError, match='input "text" has no format in clay.yaml'):
-        resolve_inputs({"text": "x"}, {"text": {"name": "text"}})
+        resolve_inputs({"text": "x"}, [], {"text": {"name": "text"}})
 
 
 def test_required_inputs_are_the_preprocess_arguments_without_a_default() -> None:
@@ -188,6 +252,13 @@ def run(tmp_path, monkeypatch):
     return _run
 
 
+def test_a_run_with_name_value_flags_uses_the_default_for_the_rest(run) -> None:
+    code, _, _, outputs = run("--input", "text=I love it")
+
+    assert code == 0
+    assert outputs["value"] == "18"
+
+
 def test_the_old_json_list_still_runs(run) -> None:
     code, _, _, outputs = run(
         "--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}])
@@ -198,15 +269,7 @@ def test_the_old_json_list_still_runs(run) -> None:
 
 
 def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) -> None:
-    code, stderr, send, outputs = run(
-        "--input",
-        json.dumps(
-            [
-                {"name": "txt", "format": "string", "type": "str", "value": "hi"},
-                {"name": "scale", "format": "number", "type": "int", "value": "abc"},
-            ]
-        ),
-    )
+    code, stderr, send, outputs = run("--input", "txt=hi", "--input", "scale=abc")
 
     assert code == 2
     assert Sentiment.setup_calls == 0
@@ -222,10 +285,10 @@ def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) 
 
 
 def test_malformed_input_json_is_a_one_line_error(run) -> None:
-    code, stderr, _, _ = run("--input", "{not json")
+    code, stderr, _, _ = run("--input", "[not json")
 
     assert code == 2
-    assert stderr.startswith("error: input JSON is not valid: Expecting property name")
+    assert stderr.startswith("error: input JSON is not valid: Expecting value")
 
 
 def test_no_input_at_all_is_a_missing_input_error(run) -> None:
@@ -235,13 +298,20 @@ def test_no_input_at_all_is_a_missing_input_error(run) -> None:
     assert 'error: missing required input "text"' in stderr
 
 
+def test_the_old_json_list_cannot_be_mixed_with_name_value_flags(run) -> None:
+    code, stderr, _, _ = run("--input", "[]", "--input", "text=x")
+
+    assert code == 2
+    assert "cannot be combined" in stderr
+
+
 def test_help_does_not_run_setup(run) -> None:
     with contextlib.redirect_stdout(io.StringIO()) as stdout:
         code, _, _, _ = run("--help")
 
     assert code == 0
     assert Sentiment.setup_calls == 0
-    assert "--input JSON" in stdout.getvalue()
+    assert "--input NAME=VALUE" in stdout.getvalue()
 
 
 def test_an_unknown_flag_does_not_run_setup(run) -> None:

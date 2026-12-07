@@ -667,16 +667,16 @@ class TestParseInputArgs(unittest.TestCase):
             self._parse(argv)
         return raised.exception.code, stderr.getvalue()
 
-    def test_parses_both_flags(self):
-        args = self._parse(["--input", FLAT_SPEC, "--input-uri", "s3://b/i.json"])
+    def test_parses_every_input_flag(self):
+        args = self._parse(["--input", "a=1", "--input", "b=2", "--input-uri", "s3://b/i.json"])
 
-        self.assertEqual(args.input_json, FLAT_SPEC)
+        self.assertEqual(args.inputs, ["a=1", "b=2"])
         self.assertEqual(args.input_uri, "s3://b/i.json")
 
-    def test_absent_flags_are_none(self):
+    def test_absent_flags_are_empty(self):
         args = self._parse([])
 
-        self.assertIsNone(args.input_json)
+        self.assertEqual(args.inputs, [])
         self.assertIsNone(args.input_uri)
 
     def test_an_unknown_flag_exits_with_code_2(self):
