@@ -260,7 +260,7 @@ def test_the_old_json_list_still_runs(run) -> None:
     assert outputs["value"] == "4"
 
 
-def test_input_uri_still_runs_with_a_deprecation_warning(run, tmp_path) -> None:
+def test_input_uri_is_a_silent_alias_of_input_file(run, tmp_path) -> None:
     path = tmp_path / "in.json"
     path.write_text('[{"name": "text", "format": "string", "type": "str", "value": "ab"}]')
 
@@ -268,7 +268,7 @@ def test_input_uri_still_runs_with_a_deprecation_warning(run, tmp_path) -> None:
 
     assert code == 0
     assert outputs["value"] == "4"
-    assert "warning: --input-uri is deprecated" in stderr
+    assert "warning" not in stderr
 
 
 def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) -> None:

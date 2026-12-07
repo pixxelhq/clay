@@ -36,7 +36,7 @@ def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--input-file", dest="input_file", default=None, metavar="PATH|URI|-",
         help="read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin",
     )
-    parser.add_argument("--input-uri", dest="input_uri", default=None, metavar="URI", help="deprecated: use --input-file")
+    parser.add_argument("--input-uri", dest="input_uri", default=None, metavar="URI", help="the same as --input-file")
     return parser.parse_args(argv)
 
 
@@ -88,9 +88,6 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
         raise FileNotFoundError(cfg_path)
 
     cli_args = _parse_input_args()
-    if cli_args.input_uri is not None:
-        print("warning: --input-uri is deprecated and will be removed in Clay 2.0; use --input-file", file=sys.stderr)
-
     try:
         assignments: List[str] = []
         input_file = None

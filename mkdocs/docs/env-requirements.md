@@ -30,7 +30,7 @@ These variables configure how the Clay runtime inside the block container reads 
 | `--input name=@file.json` | the whole input object, read from a JSON file |
 | `--input '<json list>'` | the input list inline. It cannot be combined with other `--input` flags |
 | `--input-file <path\|uri\|->` | a JSON file: a local path, an `s3://` URI Clay downloads, or `-` for stdin. Other URI schemes are not supported |
-| `--input-uri <uri>` | deprecated, the same as `--input-file`. Clay prints `warning: --input-uri is deprecated and will be removed in Clay 2.0; use --input-file` |
+| `--input-uri <uri>` | the same as `--input-file` |
 
 For an input whose `type` in `clay.yaml` is `int`, `float`, `bool` or `boolean`, the value of
 `name=value` is read as JSON when it parses, and as text otherwise. Other inputs keep the text as

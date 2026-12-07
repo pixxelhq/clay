@@ -26,6 +26,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay run --input-file` reads inputs from a local path, a URI such as
   `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
   object with one key for each input. `--input` flags override it.
+  `--input-uri`, `INPUT_JSON` and `INPUT_JSON_URI` work as before.
 - `clay run` mounts local files named in `--input` and `--input-file`
   read-only into the container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
@@ -35,10 +36,6 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   their `clay.yaml` default. `clay.testing.run_block` runs the same checks.
 - The block rejects unknown flags with exit code 2, and `--help` prints its
   usage without running the block: `clay run <image> -- --help`.
-
-### Deprecations
-- `--input-uri` prints a warning; use `--input-file`. It will be removed in
-  Clay 2.0. `INPUT_JSON` and `INPUT_JSON_URI` still work.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the

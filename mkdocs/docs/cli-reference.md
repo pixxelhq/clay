@@ -200,7 +200,7 @@ clay run [IMAGE] [ARGS...] [flags]
 | `-e, --env` | Set environment variables (`KEY=VALUE` format) | — |
 | `--input` | Set an input: `name=value`, `name.field=value` or `name=@file.json`. Can be repeated. A JSON list of inputs is also accepted | — |
 | `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
-| `--input-uri` | Deprecated: use `--input-file` | — |
+| `--input-uri` | The same as `--input-file` | — |
 
 The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default`. For example, in the project folder:
 

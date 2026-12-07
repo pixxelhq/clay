@@ -321,7 +321,7 @@ func runDockerImageCmd() *cobra.Command {
 	cmd.Flags().StringArrayVarP(&envVars, "env", "e", []string{}, "Set environment variables (format: KEY=VALUE)")
 	cmd.Flags().StringArrayVar(&inputs, "input", []string{}, "Set an input: name=value, name.field=value or name=@file.json; can be repeated. A JSON list of inputs is also accepted")
 	cmd.Flags().StringVar(&inputFile, "input-file", "", "Read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin")
-	cmd.Flags().StringVar(&inputURI, "input-uri", "", "Deprecated: use --input-file")
+	cmd.Flags().StringVar(&inputURI, "input-uri", "", "The same as --input-file")
 
 	return cmd
 }
