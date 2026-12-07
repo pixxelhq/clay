@@ -201,6 +201,7 @@ clay run [IMAGE] [ARGS...] [flags]
 | `--input` | Set an input: `name=value`, `name.field=value` or `name=@file.json`. Can be repeated. Input JSON, a list or an object, is also accepted | — |
 | `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
 | `--input-uri` | The same as `--input-file`. Give only one of the two | — |
+| `--output-dir` | Copy the block's output folder and an `outputs.json` to this folder | — |
 
 The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default` when `preprocess()` takes them. For example, in the project folder:
 
@@ -217,6 +218,17 @@ Local files are mounted read-only into the container under `/clay/host/`, and th
 - `--input-file` with a local file.
 
 `--input-file` takes precedence over input JSON given with `--input`; `--input name=value` flags are applied on top of the file. `--input-file -` connects your stdin to the container; from a terminal, end the input with Ctrl-D. URIs such as `s3://` are passed unchanged. A value that starts with `@` is always read as a file; to pass text that starts with `@`, use the input JSON: `--input '{"handle": "@pixxel"}'`.
+
+The block prints its outputs on stdout as one JSON object by output name. Numbers and booleans are JSON numbers and booleans. Logs, and anything the block prints, go to stderr:
+
+```shell
+$ clay run --input text="I love it" 2>/dev/null
+{"score": 0.9759, "label": "positive"}
+$ clay run --input text="I love it" | jq -r .label
+positive
+```
+
+`--output-dir ./out` keeps the container until the run ends, then copies its `/tmp/clay/outputs` folder to `./out`, with one folder for each output, and writes the stdout JSON to `./out/outputs.json`. Nothing is copied when the block fails. The `spec.json` files keep values as text.
 
 Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file).
 

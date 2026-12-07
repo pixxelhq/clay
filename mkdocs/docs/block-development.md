@@ -285,7 +285,7 @@ Processing item: raster with source path: s3://my-bucket/sentinel-2/latest_data.
 
 The `Error sending callback` lines are expected when no orchestrator listens on `CALLBACK_ENDPOINT`; see [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint).
 
-The runner copies each output file to `$REMOTE_OUTPUT_PATH/<output name>/`. The default `REMOTE_OUTPUT_PATH` is `/tmp/clay/outputs`, so here the result is at `/tmp/clay/outputs/result/result.tif` inside the container. `clay run` removes the container when it exits, so to keep the result, set an S3 location, for example `-e REMOTE_OUTPUT_PATH=s3://my-bucket/ndvi-outputs/`. See [REMOTE_OUTPUT_PATH](env-requirements.md#6-remote_output_path).
+The runner copies each output file to `$REMOTE_OUTPUT_PATH/<output name>/`. The default `REMOTE_OUTPUT_PATH` is `/tmp/clay/outputs`, so here the result is at `/tmp/clay/outputs/result/result.tif` inside the container. `clay run` removes the container when it exits, so to keep the result, add `--output-dir ./out` to copy `/tmp/clay/outputs` to `./out`, or set an S3 location, for example `-e REMOTE_OUTPUT_PATH=s3://my-bucket/ndvi-outputs/`. See [REMOTE_OUTPUT_PATH](env-requirements.md#6-remote_output_path).
 
 ## Next Steps
 

@@ -56,6 +56,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   release. An image with an older `pixxel-clay` reads only input JSON in
   `--input` and `--input-uri`; rebuild it with `clay build` to use the new
   forms.
+- `clay run` prints the outputs on stdout as one JSON object by output name,
+  with numbers as JSON numbers, so `clay run ... | jq -r .label` works. Logs,
+  and anything the block prints while it runs, go to stderr.
+  `clay run --output-dir ./out` copies the output files and writes
+  `outputs.json`. In a project made before this release, `entry.py`
+  prints `Using configuration located at: ...` on stdout before the block
+  starts; add `file=sys.stderr` to that `print` to keep stdout to the JSON.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the

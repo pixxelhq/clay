@@ -441,3 +441,11 @@ def test_an_unknown_flag_does_not_run_setup(run) -> None:
     assert code == 2
     assert Sentiment.setup_calls == 0
     assert "error: unknown flag --inptu" in stderr
+
+
+def test_stdout_is_only_the_outputs_as_json(run) -> None:
+    with contextlib.redirect_stdout(io.StringIO()) as stdout:
+        code, _, _, _ = run("--input", "text=I love it")
+
+    assert code == 0
+    assert json.loads(stdout.getvalue()) == {"score": 18}

@@ -379,7 +379,20 @@ class JobRunner(BaseRunner):
             logger=self._logger,
         )
 
-    def start(self, **kwargs: Any) -> None:
+    def _plain_outputs(self) -> Dict[str, Any]:
+        """The value of each output by name, with int, float and bool outputs as JSON numbers and booleans."""
+        values: Dict[str, Any] = {}
+        for output in self._inference_output:
+            name = output.get_name()
+            output_type = output.get_field("type") or self._params.expected_outputs.get(name, {}).get("type")
+            try:
+                values[name] = datatypes.cast_typed_value(output.get_value(), output_type)
+            except ValueError:
+                values[name] = output.get_value()
+        return values
+
+    def start(self, **kwargs: Any) -> Dict[str, Any]:
+        """Run the block one time and return the value of each output by name."""
         self._logger.info("🎬 starting clay job runner version: %s", clay_version.__VERSION__)
         self._start_time = get_current_utc_time_iso()
 
@@ -423,6 +436,7 @@ class JobRunner(BaseRunner):
                 output_obj.set_value(output_dict[output_obj.get_name()].get_value())
             self.success()
             self._create_output_json_files()
+            return self._plain_outputs()
 
         except Exception as exc:
             self._logger.error(exc)

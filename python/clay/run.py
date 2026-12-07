@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import json
 import os
 import sys
 from typing import List, NoReturn, Optional, Sequence, Tuple, Type
@@ -93,6 +95,9 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
     Exits with code 2 and one `error:` line for each problem when the flags or the
     inputs do not match clay.yaml. The block's `setup()` does not run in that case.
 
+    stdout carries only the outputs, as one JSON object by output name. Logs, and
+    anything the block prints, go to stderr.
+
     Raises:
         FileNotFoundError:
             Raised when `cfg_path` does not exist.
@@ -124,9 +129,11 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             input_file=input_file,
             input_assignments=assignments,
         )
-        return runner.start()
+        with contextlib.redirect_stdout(sys.stderr):
+            outputs = runner.start()
     except InputError as exc:
         for line in exc.errors:
             print(f"error: {line}", file=sys.stderr)
         sys.exit(INPUT_ERROR_EXIT_CODE)
+    print(json.dumps(outputs))
 

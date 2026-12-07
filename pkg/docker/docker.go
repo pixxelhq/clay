@@ -160,7 +160,9 @@ func Build(buildtag, dockerfilePath string, bf BuildFlags) error {
 
 // runDocker streams the command's output and names the command if it fails.
 func runDocker(cmd *exec.Cmd, name string) error {
-	cmd.Stdout = os.Stdout
+	if cmd.Stdout == nil {
+		cmd.Stdout = os.Stdout
+	}
 	cmd.Stderr = os.Stderr
 	return commandError(name, cmd.Run(), "the "+name+" output above shows the cause")
 }
@@ -292,10 +294,16 @@ type RunOptions struct {
 	Mounts []Mount
 	// Stdin connects the terminal's stdin to the container.
 	Stdin bool
+	// OutputDir, when set, gets a copy of the block's output folder and an
+	// outputs.json with the outputs that the block prints on stdout.
+	OutputDir string
 }
 
+// ContainerOutputDir is where the block writes its outputs by default.
+const ContainerOutputDir = "/tmp/clay/outputs"
+
 func Run(image string, args []string, opts RunOptions, cfg *config.Config) error {
-	fmt.Printf("🧐 Searching image %s \n", image)
+	fmt.Fprintf(os.Stderr, "🧐 Searching image %s \n", image)
 	err := ImageExists(image)
 	if errors.Is(err, ErrDoesNotExists) {
 		return fmt.Errorf("image %s does not exist\nhint: build it with 'clay build', or pull it with 'docker pull'", image)
@@ -304,16 +312,33 @@ func Run(image string, args []string, opts RunOptions, cfg *config.Config) error
 		return fmt.Errorf("failed to look up image %s: %w\nhint: check that you can run 'docker images'", image, err)
 	}
 
-	runArgs := buildDockerRunArgs(image, opts, cfg)
-	runCmd := exec.Command("docker", append(runArgs, args...)...)
+	container := ""
+	if opts.OutputDir != "" {
+		container = fmt.Sprintf("clay-run-%d", time.Now().UnixNano())
+		defer removeContainer(container)
+	}
+
+	runCmd := exec.Command("docker", append(buildDockerRunArgs(image, container, opts, cfg), args...)...)
 	if opts.Stdin {
 		runCmd.Stdin = os.Stdin
 	}
-	return runDocker(runCmd, "docker run")
+	var outputs bytes.Buffer
+	if container != "" {
+		runCmd.Stdout = io.MultiWriter(os.Stdout, &outputs)
+	}
+	if err := runDocker(runCmd, "docker run"); err != nil || container == "" {
+		return err
+	}
+	return saveOutputs(container, opts.OutputDir, outputs.Bytes())
 }
 
-func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []string {
+// buildDockerRunArgs names the container when the outputs are copied out
+// after the run; otherwise Docker removes it when it stops.
+func buildDockerRunArgs(image, container string, opts RunOptions, cfg *config.Config) []string {
 	args := []string{"run", "--rm"}
+	if container != "" {
+		args = []string{"run", "--name", container}
+	}
 	if opts.Stdin {
 		args = append(args, "-i")
 	}
@@ -328,4 +353,27 @@ func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []str
 	}
 
 	return append(args, image)
+}
+
+func saveOutputs(container, dir string, outputsJSON []byte) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("failed to create --output-dir: %w", err)
+	}
+	cp := exec.Command("docker", "cp", container+":"+ContainerOutputDir+"/.", dir)
+	cp.Stdout = os.Stderr
+	if err := runDocker(cp, "docker cp"); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "outputs.json"), lastLine(outputsJSON), 0o644)
+}
+
+// lastLine is the JSON object that the block prints last on stdout, without
+// lines that an older entry.py prints before it.
+func lastLine(stdout []byte) []byte {
+	lines := bytes.Split(bytes.TrimSpace(stdout), []byte("\n"))
+	return append(lines[len(lines)-1], '\n')
+}
+
+func removeContainer(container string) {
+	_ = exec.Command("docker", "rm", "--force", container).Run()
 }

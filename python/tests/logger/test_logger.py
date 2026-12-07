@@ -27,9 +27,9 @@ def test_json_formatter(capsys) -> None:
 
     def assert_json_output():
         """
-        reads the latest line in stdout, checks if it is valid JSON, then clears stdouts
+        reads the latest line in stderr, checks if it is valid JSON, then clears it
         """
-        json.loads(capsys.readouterr().out.strip())
+        json.loads(capsys.readouterr().err.strip())
 
     a = {"param1": 123, "nested_params": {"nested_param1": 3, "nested_param2": 5}}
     b = [1, 2, 3]
@@ -51,7 +51,7 @@ def test_exception_logging(capsys) -> None:
     except Exception as exc:
         logger.error(exc, exc_info=exc)
 
-    last_line = capsys.readouterr().out.strip().split("\n")[-1]
+    last_line = capsys.readouterr().err.strip().split("\n")[-1]
     assert last_line == "TypeError: unsupported operand type(s) for +: 'int' and 'str'"
 
 
@@ -62,7 +62,7 @@ def test_exception_logging_includes_traceback(capsys) -> None:
     except Exception as exc:
         logger.error("failed", exc_info=exc)
 
-    out = capsys.readouterr().out
+    out = capsys.readouterr().err
     assert "Traceback" in out
     assert "ValueError: boom" in out
 
@@ -76,14 +76,14 @@ def test_json_formatter_non_serializable_extra(capsys) -> None:
 
     logger = ClayLogger(logger_name="test-non-serializable")
     logger.info("payload: %s", NotSerialisable())
-    entry = json.loads(capsys.readouterr().out.strip().split("\n")[-1])
+    entry = json.loads(capsys.readouterr().err.strip().split("\n")[-1])
     assert "NotSerialisable" in entry["message"]
 
 
 def test_json_formatter_utf8_message(capsys) -> None:
     logger = ClayLogger(logger_name="test-utf8")
     logger.info("héllo — 世界 🌍")
-    entry = json.loads(capsys.readouterr().out.strip().split("\n")[-1])
+    entry = json.loads(capsys.readouterr().err.strip().split("\n")[-1])
     assert entry["message"] == "héllo — 世界 🌍"
 
 
@@ -94,5 +94,5 @@ def test_existing_logger_is_reused_with_warning(capsys) -> None:
 
     second = ClayLogger(logger_name="test-reuse")
     assert first is second
-    out = capsys.readouterr().out
+    out = capsys.readouterr().err
     assert "Using existing logger without re-initialising" in out
