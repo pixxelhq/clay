@@ -19,9 +19,6 @@ var RootCmd = &cobra.Command{
 	1. Refactor your block into a pre-defined structure
 	2. Programmatically declare inputs, outputs, environment and compute requirements
 	3. Easily build, test and deploy your blocks locally or on your infrastructure`),
-	CompletionOptions: cobra.CompletionOptions{
-		DisableDefaultCmd: true,
-	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.

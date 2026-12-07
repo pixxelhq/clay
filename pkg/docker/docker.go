@@ -252,39 +252,22 @@ func ImageExists(image string) error {
 		return fmt.Errorf("build tag can't be empty")
 	}
 
-	listCmd := exec.Command("docker", "images", "-f", fmt.Sprintf("reference=%s", image))
-	var listStderr bytes.Buffer
-	listCmd.Stderr = &listStderr
+	inspectCmd := exec.Command("docker", "image", "inspect", "--format", "{{.Id}}", image)
+	var stderr bytes.Buffer
+	inspectCmd.Stderr = &stderr
 
-	repositoryName := strings.Split(image, ":")[0]
-	grepCmd := exec.Command("grep", repositoryName)
-
-	pipe, err := listCmd.StdoutPipe()
-	if err != nil {
-		return err
+	err := inspectCmd.Run()
+	if err == nil {
+		return nil
 	}
-	grepCmd.Stdin = pipe
-
-	if err := listCmd.Start(); err != nil {
-		return err
-	}
-
-	if err := grepCmd.Start(); err != nil {
-		return err
-	}
-
-	if err := listCmd.Wait(); err != nil {
-		if dockerMessage := strings.TrimSpace(listStderr.String()); dockerMessage != "" {
-			return fmt.Errorf("%w: %s", commandError("docker images", err, ""), dockerMessage)
-		}
-		return commandError("docker images", err, "")
-	}
-
-	if err := grepCmd.Wait(); err != nil {
+	dockerMessage := strings.TrimSpace(stderr.String())
+	if strings.Contains(dockerMessage, "No such image") {
 		return ErrDoesNotExists
 	}
-
-	return nil
+	if dockerMessage != "" {
+		return fmt.Errorf("%w: %s", commandError("docker image inspect", err, ""), dockerMessage)
+	}
+	return commandError("docker image inspect", err, "")
 }
 
 func Run(image string, args []string, envVars []string, cfg *config.Config) error {
