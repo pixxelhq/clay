@@ -1,19 +1,53 @@
 import argparse
 import os
-from typing import Optional, Type
+import sys
+from typing import List, NoReturn, Optional, Tuple, Type
 
 from clay.core import BlockWrapper
+from clay.inputs import InputError
 from clay.runners.runner import JobRunner
 
+INPUT_ERROR_EXIT_CODE = 2
 
-def _parse_input_args() -> argparse.Namespace:
-    """Parse --input and --input-uri CLI flags if present.
-    """
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--input", dest="input_json", default=None, help="JSON input array")
-    parser.add_argument("--input-uri", dest="input_uri", default=None, help="URI to input JSON (e.g. s3://...)")
-    args, _ = parser.parse_known_args()
-    return args
+
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        prefix = "unrecognized arguments: "
+        if message.startswith(prefix):
+            unknown = message[len(prefix):].split()[0]
+            message = f"unknown flag {unknown}" if unknown.startswith("-") else f"unexpected argument {unknown}"
+        self.print_usage(sys.stderr)
+        self.exit(INPUT_ERROR_EXIT_CODE, f"error: {message}\n")
+
+
+def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    """Parse the block's command line. `--help` prints the usage and exits; an unknown flag exits with code 2."""
+    parser = _ArgumentParser(
+        allow_abbrev=False,
+        description="Run the block one time with the given inputs.",
+        epilog="Inputs that are not given get the default from clay.yaml.",
+    )
+    parser.add_argument(
+        "--input", dest="inputs", action="append", default=[], metavar="NAME=VALUE",
+        help="set an input: name=value, name.field=value or name=@file.json; can be repeated. "
+             "A JSON list of inputs is also accepted",
+    )
+    parser.add_argument(
+        "--input-file", dest="input_file", default=None, metavar="PATH|URI|-",
+        help="read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin",
+    )
+    parser.add_argument("--input-uri", dest="input_uri", default=None, help="deprecated: use --input-file")
+    return parser.parse_args(argv)
+
+
+def _split_inputs(values: List[str]) -> Tuple[Optional[str], List[str]]:
+    """Separate one JSON list of inputs (the old --input format) from name=value assignments."""
+    legacy = [v for v in values if v.lstrip().startswith("[")]
+    if not legacy:
+        return None, values
+    if len(values) > 1:
+        raise InputError(["--input with a JSON list of inputs cannot be combined with other --input flags"])
+    return legacy[0], []
 
 
 def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
@@ -30,38 +64,53 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             Name of the block to be run. This is used as an identifier in the in-built logger.
         cfg_path (str): Path to the configuration that is meant to be used.
         input_json (Optional[str]):
-            JSON input array string. Overridden by either CLI flag, and takes precedence
+            JSON input array string. Overridden by any input flag, and takes precedence
             over the env vars.
         input_uri (Optional[str]):
-            URI to input JSON (e.g. s3://...). Overridden by either CLI flag, and takes
+            URI to input JSON (e.g. s3://...). Overridden by any input flag, and takes
             precedence over the env vars.
 
-    Resolution order, first one set wins:
-        `--input-uri` → `--input` → `input_uri` → `input_json` → `INPUT_JSON_URI`
-        → `INPUT_JSON` → `[{}]`. Passing either CLI flag discards both function
+    Resolution order of the input document, first one set wins:
+        `--input-file` / `--input-uri` → `--input <JSON list>` → `input_uri` → `input_json`
+        → `INPUT_JSON_URI` → `INPUT_JSON`. Passing any input flag discards both function
         arguments, so a CLI flag can never be outranked by a programmatic one.
+        `--input name=value` flags are applied on top of the document, and inputs
+        that are still missing get their `default:` from clay.yaml.
+
+    Exits with code 2 and one `error:` line for each problem when the flags or the
+    inputs do not match clay.yaml. The block's `setup()` does not run in that case.
 
     Raises:
         FileNotFoundError:
             Raised when `cfg_path` does not exist.
-        ValueError:
-            Raised when the runner requires a set of command line arguments but no arguments
-            were provided.
     """
     if not os.path.exists(cfg_path):
         raise FileNotFoundError(cfg_path)
 
     cli_args = _parse_input_args()
-    if cli_args.input_json is not None or cli_args.input_uri is not None:
-        input_json, input_uri = cli_args.input_json, cli_args.input_uri
+    if cli_args.input_uri is not None:
+        print("warning: --input-uri is deprecated and will be removed in Clay 2.0; use --input-file", file=sys.stderr)
 
-    runner = JobRunner(
-        block_name=name,
-        block_class=block,
-        block_args={"config": cfg_path},
-        cfg_path=cfg_path,
-        input_json=input_json,
-        input_uri=input_uri,
-    )
-    return runner.start()
+    try:
+        assignments: List[str] = []
+        input_file = None
+        if cli_args.inputs or cli_args.input_file is not None or cli_args.input_uri is not None:
+            input_json, assignments = _split_inputs(cli_args.inputs)
+            input_uri, input_file = cli_args.input_uri, cli_args.input_file
+
+        runner = JobRunner(
+            block_name=name,
+            block_class=block,
+            block_args={"config": cfg_path},
+            cfg_path=cfg_path,
+            input_json=input_json,
+            input_uri=input_uri,
+            input_file=input_file,
+            input_assignments=assignments,
+        )
+        return runner.start()
+    except InputError as exc:
+        for line in exc.errors:
+            print(f"error: {line}", file=sys.stderr)
+        sys.exit(INPUT_ERROR_EXIT_CODE)
 

@@ -14,6 +14,7 @@ from clay import utils
 from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback
 from clay.core import BaseRunner, BlockWrapper
 from clay.exceptions import FailedExecutionException
+from clay.inputs import InputError, parse_input_document, read_input_file, required_inputs, resolve_inputs
 from clay.logger import ClayLogger
 from clay.storage.fs import create_provider, process_input_list, process_output_list, process_spec_files
 from clay.utils import get_current_utc_time_iso, yaml_to_namespace
@@ -49,12 +50,16 @@ class RunnerConfig:
             config_path: str = "config.yaml",
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_file: Optional[str] = None,
+            input_assignments: Optional[List[str]] = None,
     ) -> None:
         self._execution_id = os.getenv(self._execution_id_env_key, self._execution_id)
+        self._input_assignments: List[str] = input_assignments or []
 
         # Input resolution priority: explicit args > env vars
-        if input_uri:
-            self._input_json_string: str = self._download_input_json(input_uri)
+        input_source = input_file or input_uri
+        if input_source:
+            self._input_json_string: str = read_input_file(input_source, self._download_input_json)
         elif input_json:
             self._input_json_string: str = input_json
         else:
@@ -88,11 +93,14 @@ class RunnerConfig:
                 except Exception as e:
                     raise ValueError(f"Failed to process input JSON with jq filter '{self._input_json_jq_filter}': {e}")
             else:
-                self._input_json = json.loads(self._input_json_string)
+                self._input_json = parse_input_document(self._input_json_string)
 
     def get_input_json(self) -> List[Dict[str, Any]]:
         self._process_input_json()
         return self._input_json
+
+    def get_input_assignments(self) -> List[str]:
+        return self._input_assignments
 
     def get_local_artifact_download_path(self) -> str:
         return self._get_local_artifact_download_path
@@ -155,8 +163,12 @@ class JobRunner(BaseRunner):
             running_locally: bool = True,
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_file: Optional[str] = None,
+            input_assignments: Optional[List[str]] = None,
     ) -> None:
-        self._params = RunnerConfig(config_path=cfg_path, input_json=input_json, input_uri=input_uri)
+        self._params = RunnerConfig(config_path=cfg_path, input_json=input_json, input_uri=input_uri,
+                                    input_file=input_file, input_assignments=input_assignments)
+        self._resolved_inputs: List[Dict[str, Any]] = []
         self._block_name: str = block_name
         self._inputs: Dict[str, datatypes.DataWrapper] = {}
         self._block_class: Type[BlockWrapper] = block_class
@@ -195,21 +207,31 @@ class JobRunner(BaseRunner):
         self._block.add_progress = self.add_progress
         self._block.add_asset = self.add_asset
 
+    def _declared_inputs(self) -> Dict[str, Dict[str, Any]]:
+        return utils.convert_list_to_dict(self._params.get_block_config().inputs or [], "name")
+
+    def _resolve_inputs(self) -> None:
+        declared = self._declared_inputs()
+        self._resolved_inputs = resolve_inputs(
+            self._params.get_input_json(),
+            self._params.get_input_assignments(),
+            declared,
+            required_inputs(self._block_class.preprocess, declared),
+        )
+
     def _input_json_to_data_types(self, input_json: List[Dict[str, Any]]) -> None:
         inputs: Dict[str, datatypes.DataWrapper] = {}
-        input_config_dict = utils.convert_list_to_dict(self._params.get_block_config().inputs, "name")
+        input_config_dict = self._declared_inputs()
         for input_data in input_json:
             typed_input: datatypes.DataWrapper = datatypes.FromDict(input_data, wrap=True)  # type: ignore[assignment]
             if typed_input.get_format() == datatypes.FormatTypes.RASTER.value and not typed_input.get_field("stac_url"):
-                typed_input.set_field("stac_url", input_config_dict[typed_input.get_name()].get("default", ""))
-            if typed_input.get_value() == "":
-                typed_input.set_value(input_config_dict[typed_input.get_name()].get("default", ""))
+                typed_input.set_field("stac_url", str(input_config_dict[typed_input.get_name()].get("default", "")))
             inputs[input_data["name"]] = typed_input
         self._inputs = inputs
 
     def _collect_inputs(self, inputs: Optional[List[Dict[str, Any]]] = None) -> None:
         self.logger.info("parsing inputs")
-        self._input_json_to_data_types(self._params.get_input_json())
+        self._input_json_to_data_types(self._resolved_inputs)
 
         # this is a hack to ensure that the input JSON always has the correct types if version is not used
         for input_obj in self._inputs.values():
@@ -243,6 +265,8 @@ class JobRunner(BaseRunner):
         err_msg = str(exc) or repr(exc)
         if isinstance(exc, FailedExecutionException):
             err_msg = exc.msg
+            failure_type = ErrorType.BAD_REQUEST
+        elif isinstance(exc, InputError):
             failure_type = ErrorType.BAD_REQUEST
         elif isinstance(exc, TypeError) and "missing" in err_msg and "required" in err_msg and "argument" in err_msg:
             # Python signature mismatch from preprocess(**inputs) — caller omitted a required input declared in clay.yaml.
@@ -350,6 +374,14 @@ class JobRunner(BaseRunner):
     def start(self, **kwargs: Any) -> None:
         self._logger.info("🎬 starting clay job runner version: %s", clay_version.__VERSION__)
         self._start_time = get_current_utc_time_iso()
+
+        try:
+            self._resolve_inputs()
+        except InputError as exc:
+            for line in exc.errors:
+                self._logger.error(line)
+            self.failure(exc=exc)
+            raise
 
         self._init_block()
         self._collect_inputs()
