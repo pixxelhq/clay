@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 from typing import Any, Dict
 from unittest import mock
 
@@ -262,7 +263,7 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCAL_ARTIFACT_DOWNLOAD_PATH", str(tmp_path / "inputs"))
     Sentiment.setup_calls = 0
 
-    def _run(*argv: str, stdin: str = ""):
+    def _run(*argv: str, stdin: str = "", block=Sentiment):
         stderr = io.StringIO()
         with (
             mock.patch("clay.runners.runner.HTTPCallback.send") as send,
@@ -271,7 +272,7 @@ def run(tmp_path, monkeypatch):
             contextlib.redirect_stderr(stderr),
         ):
             try:
-                Run(Sentiment, "sentiment", str(spec_path))
+                Run(block, "sentiment", str(spec_path))
                 code = 0
             except SystemExit as e:
                 code = e.code
@@ -449,3 +450,21 @@ def test_stdout_is_only_the_outputs_as_json(run) -> None:
 
     assert code == 0
     assert json.loads(stdout.getvalue()) == {"score": 18}
+
+
+class Chatty(Sentiment):
+    async def inference(self, length: int) -> Dict[str, Any]:
+        print("from python")
+        subprocess.run(["echo", "from a subprocess"], check=True)
+        return {"length": length}
+
+
+def test_stdout_stays_json_when_the_block_or_a_subprocess_prints(run, capfd) -> None:
+    capfd.readouterr()
+
+    code, _, _, _ = run("--input", "text=ab", block=Chatty)
+
+    captured = capfd.readouterr()
+    assert code == 0
+    assert json.loads(captured.out) == {"score": 4}
+    assert "from a subprocess" in captured.err

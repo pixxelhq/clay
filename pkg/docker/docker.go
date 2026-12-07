@@ -355,16 +355,24 @@ func buildDockerRunArgs(image, container string, opts RunOptions, cfg *config.Co
 	return append(args, image)
 }
 
+// saveOutputs writes outputs.json and copies the block's output folder. A
+// block without output files has no folder, so there is nothing to copy.
 func saveOutputs(container, dir string, outputsJSON []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("failed to create --output-dir: %w", err)
 	}
-	cp := exec.Command("docker", "cp", container+":"+ContainerOutputDir+"/.", dir)
-	cp.Stdout = os.Stderr
-	if err := runDocker(cp, "docker cp"); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "outputs.json"), lastLine(outputsJSON), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "outputs.json"), lastLine(outputsJSON), 0o644)
+	var stderr bytes.Buffer
+	cp := exec.Command("docker", "cp", container+":"+ContainerOutputDir+"/.", dir)
+	cp.Stdout = io.Discard
+	cp.Stderr = &stderr
+	err := cp.Run()
+	if err == nil || strings.Contains(stderr.String(), "Could not find the file") {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", commandError("docker cp", err, ""), strings.TrimSpace(stderr.String()))
 }
 
 // lastLine is the JSON object that the block prints last on stdout, without

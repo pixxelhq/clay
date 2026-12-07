@@ -3,7 +3,7 @@ import contextlib
 import json
 import os
 import sys
-from typing import List, NoReturn, Optional, Sequence, Tuple, Type
+from typing import Iterator, List, NoReturn, Optional, Sequence, Tuple, Type
 
 from clay.core import BlockWrapper
 from clay.inputs import InputError
@@ -45,6 +45,22 @@ def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespac
     )
     parser.add_argument("--input-uri", dest="input_uri", default=None, metavar="URI", help="the same as --input-file")
     return parser.parse_args(argv)
+
+
+@contextlib.contextmanager
+def _stdout_to_stderr() -> Iterator[None]:
+    """Send what the block writes to stdout to stderr: from Python, and from subprocesses and C
+    libraries, which write to file descriptor 1 directly."""
+    sys.stdout.flush()
+    saved_stdout = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            yield
+    finally:
+        sys.stderr.flush()
+        os.dup2(saved_stdout, 1)
+        os.close(saved_stdout)
 
 
 def _split_inputs(values: List[str]) -> Tuple[Optional[str], List[str]]:
@@ -129,7 +145,7 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             input_file=input_file,
             input_assignments=assignments,
         )
-        with contextlib.redirect_stdout(sys.stderr):
+        with _stdout_to_stderr():
             outputs = runner.start()
     except InputError as exc:
         for line in exc.errors:

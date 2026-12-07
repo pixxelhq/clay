@@ -417,3 +417,23 @@ func TestLastLine_IsTheOutputsWithoutEarlierPrints(t *testing.T) {
 	assert.Equal(t, "{\"output1\": 25}\n", string(lastLine([]byte("Using configuration located at: /clay.yaml\n{\"output1\": 25}\n"))))
 	assert.Equal(t, "{}\n", string(lastLine([]byte("{}"))))
 }
+
+func TestSaveOutputs_WritesOutputsJSONWhenTheBlockHasNoOutputFolder(t *testing.T) {
+	fakeDocker(t, "Error response from daemon: Could not find the file /tmp/clay/outputs in container clay-run-1", 1)
+	dir := filepath.Join(t.TempDir(), "out")
+
+	require.NoError(t, saveOutputs("clay-run-1", dir, []byte("{}\n")))
+
+	written, err := os.ReadFile(filepath.Join(dir, "outputs.json"))
+	require.NoError(t, err)
+	assert.Equal(t, "{}\n", string(written))
+}
+
+func TestSaveOutputs_ReportsOtherCopyErrors(t *testing.T) {
+	fakeDocker(t, "Error response from daemon: No such container: clay-run-1", 1)
+
+	err := saveOutputs("clay-run-1", t.TempDir(), []byte("{}"))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "No such container")
+}
