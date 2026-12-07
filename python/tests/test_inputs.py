@@ -49,12 +49,18 @@ def test_the_spec_type_decides_how_a_value_is_read() -> None:
 
 
 def test_dotted_paths_set_nested_fields() -> None:
-    inputs = _by_name(resolve_inputs(None, [
-        "text=x",
-        "image=s3://bucket/scene.tif",
-        'image.properties.bands=["B4","B3","B2"]',
-        "image.properties.dtype=uint16",
-    ], DECLARED))
+    inputs = _by_name(
+        resolve_inputs(
+            None,
+            [
+                "text=x",
+                "image=s3://bucket/scene.tif",
+                'image.properties.bands=["B4","B3","B2"]',
+                "image.properties.dtype=uint16",
+            ],
+            DECLARED,
+        )
+    )
 
     assert inputs["image"]["value"] == "s3://bucket/scene.tif"
     assert inputs["image"]["properties"] == {"bands": ["B4", "B3", "B2"], "dtype": "uint16"}
@@ -69,8 +75,12 @@ def test_at_file_loads_the_whole_input_object(tmp_path) -> None:
     inputs = _by_name(resolve_inputs(None, ["text=x", f"image=@{image}"], DECLARED))
 
     assert inputs["image"] == {
-        "name": "image", "value": "s3://bucket/scene.tif", "properties": {"bands": ["B4"]},
-        "format": "raster", "type": "url", "is_artifact": True,
+        "name": "image",
+        "value": "s3://bucket/scene.tif",
+        "properties": {"bands": ["B4"]},
+        "format": "raster",
+        "type": "url",
+        "is_artifact": True,
     }
 
 
@@ -138,15 +148,18 @@ def test_the_old_format_keeps_the_format_and_type_it_was_sent_with() -> None:
     assert resolve_inputs(sent, [], DECLARED)[0]["type"] == "float"
 
 
-@pytest.mark.parametrize("document, flags, required, error", [
-    ({"txt": "x"}, [], [], 'unknown input "txt" (declared: text, scale, image)'),
-    (None, [], ["text"], 'missing required input "text"'),
-    ({"scale": "abc"}, [], [], 'input "scale" must be an integer, got "abc"'),
-    ({"scale": 1.5}, [], [], 'input "scale" must be an integer, got 1.5'),
-    (None, ["text"], [], '--input "text" must be name=value or name.field=value'),
-    ("text", [], [], "input JSON must be a list of inputs or an object with one key for each input"),
-    ([{"value": 1}], [], [], "input 0 has no name"),
-])
+@pytest.mark.parametrize(
+    "document, flags, required, error",
+    [
+        ({"txt": "x"}, [], [], 'unknown input "txt" (declared: text, scale, image)'),
+        (None, [], ["text"], 'missing required input "text"'),
+        ({"scale": "abc"}, [], [], 'input "scale" must be an integer, got "abc"'),
+        ({"scale": 1.5}, [], [], 'input "scale" must be an integer, got 1.5'),
+        (None, ["text"], [], '--input "text" must be name=value or name.field=value'),
+        ("text", [], [], "input JSON must be a list of inputs or an object with one key for each input"),
+        ([{"value": 1}], [], [], "input 0 has no name"),
+    ],
+)
 def test_each_problem_gives_one_line(document, flags, required, error) -> None:
     with pytest.raises(InputError) as raised:
         resolve_inputs(document, flags, DECLARED, required)
@@ -242,10 +255,12 @@ def run(tmp_path, monkeypatch):
 
     def _run(*argv: str, stdin: str = ""):
         stderr = io.StringIO()
-        with mock.patch("clay.runners.runner.HTTPCallback.send") as send, \
-                mock.patch("sys.argv", ["entry.py", *argv]), \
-                mock.patch("sys.stdin", io.StringIO(stdin)), \
-                contextlib.redirect_stderr(stderr):
+        with (
+            mock.patch("clay.runners.runner.HTTPCallback.send") as send,
+            mock.patch("sys.argv", ["entry.py", *argv]),
+            mock.patch("sys.stdin", io.StringIO(stdin)),
+            contextlib.redirect_stderr(stderr),
+        ):
             try:
                 Run(Sentiment, "sentiment", str(spec_path))
                 code = 0
@@ -288,7 +303,9 @@ def test_flags_override_the_input_file(run, tmp_path) -> None:
 
 
 def test_the_old_json_list_still_runs(run) -> None:
-    code, _, _, outputs = run("--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}]))
+    code, _, _, outputs = run(
+        "--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}])
+    )
 
     assert code == 0
     assert outputs["value"] == "4"
@@ -311,9 +328,9 @@ def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) 
     assert code == 2
     assert Sentiment.setup_calls == 0
     assert outputs is None
-    assert "error: unknown input \"txt\" (declared: text, scale)\n" in stderr
-    assert "error: missing required input \"text\"\n" in stderr
-    assert "error: input \"scale\" must be an integer, got \"abc\"\n" in stderr
+    assert 'error: unknown input "txt" (declared: text, scale)\n' in stderr
+    assert 'error: missing required input "text"\n' in stderr
+    assert 'error: input "scale" must be an integer, got "abc"\n' in stderr
     assert "Traceback" not in stderr
     assert stderr.count("unknown input") == 1
     failure = send.call_args.kwargs

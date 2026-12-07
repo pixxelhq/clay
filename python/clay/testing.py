@@ -168,11 +168,13 @@ def _override_param_defaults(spec: Dict[str, Any], params: Mapping[str, Any]) ->
         declared[name]["default"] = value
 
 
-def _build_inputs(block_cls: Type[BlockWrapper], spec: Dict[str, Any],
-                  inputs: Mapping[str, Any]) -> Dict[str, datatypes.DataWrapper]:
+def _build_inputs(
+    block_cls: Type[BlockWrapper], spec: Dict[str, Any], inputs: Mapping[str, Any]
+) -> Dict[str, datatypes.DataWrapper]:
     declared = _declared(spec, "inputs")
-    given = {name: {"value": os.fspath(value) if isinstance(value, os.PathLike) else value}
-             for name, value in inputs.items()}
+    given = {
+        name: {"value": os.fspath(value) if isinstance(value, os.PathLike) else value} for name, value in inputs.items()
+    }
 
     built: Dict[str, datatypes.DataWrapper] = {}
     required = required_inputs(block_cls.preprocess, declared)

@@ -108,8 +108,9 @@ def _inputs_from_document(document: Any, errors: List[str]) -> Dict[str, Dict[st
     return given
 
 
-def _assign(assignment: str, given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]],
-            errors: List[str]) -> None:
+def _assign(
+    assignment: str, given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]], errors: List[str]
+) -> None:
     path, sep, raw = assignment.partition("=")
     name, *keys = path.split(".")
     if not sep or not name or not all(keys):
@@ -171,8 +172,9 @@ def _load_json_file(path: str, assignment: str, errors: List[str]) -> Any:
     return _UNREADABLE
 
 
-def _fill_from_spec(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]],
-                    accepted: Optional[Set[str]]) -> None:
+def _fill_from_spec(
+    given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]], accepted: Optional[Set[str]]
+) -> None:
     for name, declaration in declared.items():
         entry = given.get(name)
         left_out_but_accepted = entry is None and (accepted is None or name in accepted)
@@ -185,8 +187,7 @@ def _fill_from_spec(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[s
                     entry.setdefault(key, declaration[key])
 
 
-def _check(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]],
-           required: Iterable[str]) -> List[str]:
+def _check(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]], required: Iterable[str]) -> List[str]:
     errors: List[str] = []
     for name in given:
         if name not in declared:
