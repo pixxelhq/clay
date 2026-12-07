@@ -24,8 +24,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   and `name=@input1.json` reads the input from a file: an object with a
   `value` key is the whole input, and any other JSON, such as GeoJSON, is its
   value. Input JSON, a list or an object, still works.
-- `clay run` mounts local files named in `--input` read-only into the
-  container.
+- `clay run --input-file` reads inputs from a local path, a URI such as
+  `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
+  object with one key for each input. `--input` flags override it.
+  `--input-uri`, `INPUT_JSON` and `INPUT_JSON_URI` work as before.
+- `clay run` mounts local files named in `--input` and `--input-file`
+  read-only into the container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
   unknown name, a missing required input, a value of the wrong type or
   malformed JSON gives one `error:` line each, all at once, a `bad_request`
@@ -44,9 +48,10 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `entry.py` that reads its own flags passes the rest with
   `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
   `argv=[]`.
-- `--input name=value` needs an image built with this release. An image with
-  an older `pixxel-clay` reads only input JSON in `--input` and
-  `--input-uri`; rebuild it with `clay build` to use the new form.
+- `--input name=value` and `--input-file` need an image built with this
+  release. An image with an older `pixxel-clay` reads only input JSON in
+  `--input` and `--input-uri`; rebuild it with `clay build` to use the new
+  forms.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the

@@ -668,15 +668,17 @@ class TestParseInputArgs(unittest.TestCase):
         return raised.exception.code, stderr.getvalue()
 
     def test_parses_every_input_flag(self):
-        args = self._parse(["--input", "a=1", "--input", "b=2", "--input-uri", "s3://b/i.json"])
+        args = self._parse(["--input", "a=1", "--input", "b=2", "--input-file", "-", "--input-uri", "s3://b/i.json"])
 
         self.assertEqual(args.inputs, ["a=1", "b=2"])
+        self.assertEqual(args.input_file, "-")
         self.assertEqual(args.input_uri, "s3://b/i.json")
 
     def test_absent_flags_are_empty(self):
         args = self._parse([])
 
         self.assertEqual(args.inputs, [])
+        self.assertIsNone(args.input_file)
         self.assertIsNone(args.input_uri)
 
     def test_an_unknown_flag_exits_with_code_2(self):
@@ -716,7 +718,7 @@ class TestParseInputArgs(unittest.TestCase):
             self._parse(["--help"])
 
         self.assertEqual(raised.exception.code, 0)
-        self.assertIn("--input-uri", stdout.getvalue())
+        self.assertIn("--input-file", stdout.getvalue())
 
     def test_help_and_an_unknown_flag_stop_before_the_runner_is_created(self):
         from clay import run as run_mod

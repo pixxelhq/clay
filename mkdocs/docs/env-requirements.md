@@ -18,7 +18,7 @@ These variables configure how the Clay runtime inside the block container reads 
 ***
 
 
-## 2. Passing input: `--input` and `--input-uri`
+## 2. Passing input: `--input` and `--input-file`
 
 `clay.Run()` reads these command-line flags. They take precedence over the `input_json` and
 `input_uri` arguments of `clay.Run()` and over `INPUT_JSON_URI` and `INPUT_JSON` (section 4):
@@ -29,7 +29,8 @@ These variables configure how the Clay runtime inside the block container reads 
 | `--input name.field=value` | one field of an input, such as `input1.properties.bands=["B4"]` |
 | `--input name=@file.json` | the input, read from a JSON file: an object with a `value` key is the whole input object; any other JSON, such as GeoJSON, is the value |
 | `--input '<json>'` | the input JSON inline: the input list, or an object with one key for each input. It cannot be combined with other `--input` flags |
-| `--input-uri '<uri>'` | an `s3://` URI Clay downloads the input list from. Other schemes are not supported |
+| `--input-file <path\|uri\|->` | a JSON file: a local path, an `s3://` URI Clay downloads, or `-` for stdin. Other URI schemes are not supported |
+| `--input-uri <uri>` | the same as `--input-file` |
 
 For an input whose `type` in `clay.yaml` is `int`, `float`, `bool` or `boolean`, the value of
 `name=value` is read as JSON when it parses, and as text otherwise. Other inputs keep the text as
@@ -39,26 +40,34 @@ of `name.field=value` is read as JSON when it parses, and as text otherwise.
 A value that starts with `@` is read as a file. To pass text that starts with `@`, use the input
 JSON: `--input '{"handle": "@pixxel"}'`. An empty `--input` is skipped.
 
+The `--input-file` file holds the input list, or an object with one key for each input. A plain
+value is short for `{"value": ...}`. An object with a `value` key can also carry other fields, such
+as `properties`; an object without a `value` key, such as inline GeoJSON, is the value itself:
+
+```json
+{"input1": {"value": "s3://…", "properties": {"bands": ["B4"]}}, "input2": 5}
+```
+
+`--input name=value` flags are applied on top of the file. Inputs given as `""` get the `default`
+from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes them as an argument
+(or takes `**kwargs`). In an input list, the `format` and `type` given are
+kept; missing ones come from `clay.yaml`.
+
 ```bash
 # directly
 python entry.py --input index=TVI
+python entry.py --input-file inputs.json --input scale=2
 
 # through the CLI, which forwards the flags to the container entrypoint
 clay run my-block:v1.0.0 --input raster=s3://… --input 'raster.properties.bands=["B4"]'
-clay run my-block:v1.0.0 --input "$(cat sample-input.json)"
+clay run my-block:v1.0.0 --input-file sample-input.json
 ```
 
-`clay run` mounts local files named in `--input` flags into the container; see
+`clay run` mounts local files named in these flags into the container; see
 [CLI Reference](cli-reference.md#run).
 
 If no flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JSON`
 (section 4).
-
-The input JSON is the input list, or an object with one key for each input. `--input name=value`
-flags are applied on top of it. Inputs given as `""`
-get the `default` from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes
-them as an argument (or takes `**kwargs`). In an input list, the `format` and `type` given are
-kept; missing ones come from `clay.yaml`.
 
 Clay checks the inputs before the block's `setup()` runs. It reports every problem at once, one
 `error:` line each on stderr, sends a failure callback with failure type `bad_request`, and exits
@@ -94,7 +103,7 @@ In a Jupyter kernel or a test runner, whose arguments are not for the block, pas
 ## 3. `INPUT_JSON_JQ_FILTER`
 
 - **Purpose**: A [jq](https://jqlang.github.io/jq/) filter applied to the input JSON before
-  Clay parses it. It applies to the input JSON from any source (`--input-uri`,
+  Clay parses it. It applies to the input JSON from any source (`--input-file`, `--input-uri`,
   `--input` input JSON, `INPUT_JSON_URI` or `INPUT_JSON`), not to `--input name=value` flags. If the filter fails, the block fails with
   `Failed to process input JSON with jq filter`.
 - **Default**: unset, so the input JSON is used as is.
@@ -120,14 +129,14 @@ filter above:
 
 - **Purpose**: The env-var fallback for block input data, used when no input flag is passed.
 - **Format**: JSON string (typically a list of dictionaries, specifying `name`, `type`, `format`, and `value`).
-- **Resolution order**: `--input-uri` → `--input <JSON>` → `INPUT_JSON_URI` → `INPUT_JSON`
-  → `[{}]`.
+- **Resolution order**: `--input-file` / `--input-uri` → `--input <JSON>` → `INPUT_JSON_URI`
+  → `INPUT_JSON` → `[{}]`.
   When a block is started from Python with
   `clay.Run(block, name, cfg_path, input_json=..., input_uri=...)`, `input_uri` and then
   `input_json` come after the CLI flags and before the environment variables. If
-  `--input-uri`, `--input <JSON>` or an empty `--input` is passed, Clay ignores both arguments.
-  `--input name=value` flags do not: they are applied on top of the arguments.
-  The first one that is set and not empty wins. An empty `--input-uri`, `--input` or
+  `--input-file`, `--input-uri`, `--input <JSON>` or an empty `--input` is passed, Clay ignores
+  both arguments. `--input name=value` flags do not: they are applied on top of the arguments.
+  The first one that is set and not empty wins. An empty `--input-file`, `--input-uri`, `--input` or
   `INPUT_JSON_URI` reads the same as unset. `INPUT_JSON` is different: if it is set to an empty
   string, Clay uses it and stops with `error: input JSON is not valid`.
   `--input name=value` flags are then applied on top, and inputs that are still missing get their
@@ -137,7 +146,7 @@ filter above:
 - **`INPUT_JSON_URI`**: an `s3://` URI Clay downloads the array from instead of reading it
   inline. Use it for large inputs.
 - **Usage**: For local runs, set `INPUT_JSON` manually or use the test_block.py script, which sets
-  it automatically. Prefer `--input` for new work.
+  it automatically. Prefer `--input` or `--input-file` for new work.
 - **Example**:
   <details>
   <summary>Show example JSON input</summary>
@@ -296,10 +305,10 @@ export REMOTE_INPUT_PATH="s3://my-bucket/block-inputs/run-123/"
 ## 12. `AWS_ENDPOINT_URL`
 
 - **Purpose**: Points the block's `s3://` reads and writes at an S3-compatible store other than AWS, such as MinIO.
-- **Example**: `clay run my-block:v1.0.0 -e AWS_ENDPOINT_URL=http://host.docker.internal:9000 -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... --input "$(cat tests/sample_block_inputs.json)"`
+- **Example**: `clay run my-block:v1.0.0 -e AWS_ENDPOINT_URL=http://host.docker.internal:9000 -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... --input-file tests/sample_block_inputs.json`
 - **Note**: Read by boto3 inside the block container, together with the usual AWS credential
   variables. Set it with `-e`, not in the `env` section of `clay.yaml`: Clay downloads the
-  `--input-uri` file before it applies `env`. `clay run` starts the container without a
+  `--input-file` file before it applies `env`. `clay run` starts the container without a
   `--network` option, so use a host that the container can reach, such as
   `host.docker.internal` on Docker Desktop, not `localhost`. `clay block assets` does not use
   it and accepts AWS S3 URLs only.

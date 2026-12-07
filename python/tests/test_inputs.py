@@ -2,15 +2,18 @@
 import contextlib
 import io
 import json
+import os
 from typing import Any, Dict
 from unittest import mock
 
+import boto3
 import datatypes as T
 import pytest
 import yaml
+from moto import mock_aws
 
 from clay import BlockWrapper
-from clay.inputs import InputError, accepted_inputs, required_inputs, resolve_inputs
+from clay.inputs import InputError, accepted_inputs, read_input_file, required_inputs, resolve_inputs
 from clay.run import Run
 
 DECLARED = {
@@ -203,6 +206,23 @@ def test_required_inputs_are_the_preprocess_arguments_without_a_default() -> Non
     assert required_inputs(B.preprocess, DECLARED) == {"text"}
 
 
+def test_an_input_file_is_read_from_a_path_stdin_or_a_uri(tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "x"}')
+    download = mock.Mock(return_value='{"text": "x"}')
+
+    with mock.patch("sys.stdin", io.StringIO('{"text": "x"}')):
+        from_stdin = read_input_file("-", download)
+
+    assert read_input_file(str(path), download) == from_stdin == read_input_file("s3://b/in.json", download)
+    download.assert_called_once_with("s3://b/in.json")
+
+
+def test_a_missing_input_file_is_a_one_line_error(tmp_path) -> None:
+    with pytest.raises(InputError, match="cannot read input file .*missing.json: No such file or directory"):
+        read_input_file(str(tmp_path / "missing.json"), mock.Mock())
+
+
 # --- a whole run through clay.Run, as `python entry.py ...` does in the image ---
 
 SPEC = {
@@ -242,11 +262,12 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCAL_ARTIFACT_DOWNLOAD_PATH", str(tmp_path / "inputs"))
     Sentiment.setup_calls = 0
 
-    def _run(*argv: str):
+    def _run(*argv: str, stdin: str = ""):
         stderr = io.StringIO()
         with (
             mock.patch("clay.runners.runner.HTTPCallback.send") as send,
             mock.patch("sys.argv", ["entry.py", *argv]),
+            mock.patch("sys.stdin", io.StringIO(stdin)),
             contextlib.redirect_stderr(stderr),
         ):
             try:
@@ -268,6 +289,28 @@ def test_a_run_with_name_value_flags_uses_the_default_for_the_rest(run) -> None:
     assert outputs["value"] == "18"
 
 
+def test_a_file_stdin_and_s3_give_the_same_result(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    from_file = run("--input-file", str(path))[3]
+    from_stdin = run("--input-file", "-", stdin='{"text": "abc", "scale": 3}')[3]
+    with mock_aws():
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="inputs")
+        boto3.client("s3", region_name="us-east-1").put_object(Bucket="inputs", Key="in.json", Body=path.read_bytes())
+        with mock.patch.dict(os.environ, {"AWS_DEFAULT_REGION": "us-east-1"}):
+            from_s3 = run("--input-file", "s3://inputs/in.json")[3]
+
+    assert from_file["value"] == from_stdin["value"] == from_s3["value"] == "9"
+
+
+def test_flags_override_the_input_file(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    assert run("--input-file", str(path), "--input", "scale=1")[3]["value"] == "3"
+
+
 def test_the_old_json_list_still_runs(run) -> None:
     code, _, _, outputs = run(
         "--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}])
@@ -275,6 +318,17 @@ def test_the_old_json_list_still_runs(run) -> None:
 
     assert code == 0
     assert outputs["value"] == "4"
+
+
+def test_input_uri_is_a_silent_alias_of_input_file(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('[{"name": "text", "format": "string", "type": "str", "value": "ab"}]')
+
+    code, stderr, _, outputs = run("--input-uri", str(path))
+
+    assert code == 0
+    assert outputs["value"] == "4"
+    assert "warning" not in stderr
 
 
 def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) -> None:
@@ -294,10 +348,10 @@ def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) 
 
 
 def test_malformed_input_json_is_a_one_line_error(run) -> None:
-    code, stderr, _, _ = run("--input", "[not json")
+    code, stderr, _, _ = run("--input-file", "-", stdin="{not json")
 
     assert code == 2
-    assert stderr.startswith("error: input JSON is not valid: Expecting value")
+    assert stderr.startswith("error: input JSON is not valid: Expecting property name")
 
 
 def test_no_input_at_all_is_a_missing_input_error(run) -> None:

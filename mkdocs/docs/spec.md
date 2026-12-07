@@ -409,7 +409,7 @@ gpu: true
 
 Environment variables that the Clay runtime sets when it creates the block, before `setup()` runs. A variable that is already set in the container, for example with `clay run -e`, keeps its value. Values are converted to text. These variables are not written into the Dockerfile.
 
-Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 11 of [Environment Variables](env-requirements.md)), and downloads the `--input-uri` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
+Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 11 of [Environment Variables](env-requirements.md)), and downloads the `--input-file` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
 
 ```yaml
 env:
@@ -430,7 +430,7 @@ env:
 | When Clay generates the Dockerfile | Clay CLI | `build` exists, `python-version` is `"3.10"`, `"3.11"` or `"3.12"`, `gdal: true` is not used with `"3.11"` without conda, and the project has a block package with an `entry.py` |
 | `clay publish`, before the build | Clay CLI, by asking the registry | `name` and `version` are not already published |
 | `clay publish`, after the image is built and pushed | Clay registry | `version` is a semantic version, `kind` is `block`, `type` is `processing`, `source` or `visualization`, and `name`, `apiVersion` and `author` are not empty |
-| Block start, before `setup()` | Python runtime | Each input of the run is declared in `inputs`, required inputs are given, `int`, `float` and `bool` values have that type, the input JSON is valid, and each input has a known `format`. On failure, the block prints one `error:` line for each problem, sends a `bad_request` failure callback and exits with code 2. See [Passing input](env-requirements.md#2-passing-input-input-and-input-uri) |
+| Block start, before `setup()` | Python runtime | Each input of the run is declared in `inputs`, required inputs are given, `int`, `float` and `bool` values have that type, the input JSON is valid, and each input has a known `format`. On failure, the block prints one `error:` line for each problem, sends a `bad_request` failure callback and exits with code 2. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file) |
 | Block start | Python runtime | `inputs` and `outputs` exist (a block with no inputs needs `inputs: []`), and each parameter has `name`, `type` and `default` |
 | Before `preprocess()` | Python runtime | The [validation rules](#validation-rules) of `string`, `number` and `date` inputs |
 | After `postprocess()` | Python runtime | Each returned output is declared in `outputs`, and the `properties` keys are valid for its format |

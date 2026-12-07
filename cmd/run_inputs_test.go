@@ -31,7 +31,7 @@ func TestNewRunInputs_PassesValuesThatAreNotLocalFiles(t *testing.T) {
 	r, err := newRunInputs([]string{
 		"text=I love it", "label=positive", "image=s3://bucket/scene.tif", "id=1.5",
 		`image.properties.bands=["B4"]`, "missing=@nowhere.json", legacy, "",
-	}, "s3://bucket/in.json")
+	}, "", "s3://bucket/in.json")
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{
@@ -40,21 +40,27 @@ func TestNewRunInputs_PassesValuesThatAreNotLocalFiles(t *testing.T) {
 		"--input", legacy, "--input-uri", "s3://bucket/in.json",
 	}, r.args)
 	assert.Empty(t, r.mounts)
+	assert.False(t, r.stdin)
 }
 
 func TestNewRunInputs_MountsLocalFilesReadOnly(t *testing.T) {
-	dir := inTempDir(t, "scene.tif", "image.json")
+	dir := inTempDir(t, "scene.tif", "image.json", "in.json")
 
-	r, err := newRunInputs([]string{"image=./scene.tif", "meta=@image.json"}, "")
+	r, err := newRunInputs([]string{"image=./scene.tif", "meta=@image.json"}, "in.json", "")
+	require.NoError(t, err)
+	byURI, err := newRunInputs(nil, "", "in.json")
 	require.NoError(t, err)
 
+	assert.Equal(t, []string{"--input-uri", "/clay/host/0/in.json"}, byURI.args)
 	assert.Equal(t, []string{
 		"--input", "image=/clay/host/0/scene.tif",
 		"--input", "meta=@/clay/host/1/image.json",
+		"--input-file", "/clay/host/2/in.json",
 	}, r.args)
 	assert.Equal(t, []docker.Mount{
 		{Source: filepath.Join(dir, "scene.tif"), Target: "/clay/host/0/scene.tif"},
 		{Source: filepath.Join(dir, "image.json"), Target: "/clay/host/1/image.json"},
+		{Source: filepath.Join(dir, "in.json"), Target: "/clay/host/2/in.json"},
 	}, r.mounts)
 }
 
@@ -62,7 +68,7 @@ func TestNewRunInputs_PassesAnInputJSONObjectUnchanged(t *testing.T) {
 	inTempDir(t, "scene.tif")
 	object := `{"text":"a=b","image":"./scene.tif"}`
 
-	r, err := newRunInputs([]string{object}, "")
+	r, err := newRunInputs([]string{object}, "", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"--input", object}, r.args)
@@ -70,8 +76,28 @@ func TestNewRunInputs_PassesAnInputJSONObjectUnchanged(t *testing.T) {
 }
 
 func TestNewRunInputs_SkipsAnEmptyInput(t *testing.T) {
-	r, err := newRunInputs([]string{""}, "")
+	r, err := newRunInputs([]string{""}, "", "")
 
 	require.NoError(t, err)
 	assert.Empty(t, r.args)
+}
+
+func TestNewRunInputs_StdinAndRemoteInputFiles(t *testing.T) {
+	inTempDir(t)
+
+	fromStdin, err := newRunInputs(nil, "-", "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--input-file", "-"}, fromStdin.args)
+	assert.True(t, fromStdin.stdin)
+
+	fromStdinByURI, err := newRunInputs(nil, "", "-")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--input-uri", "-"}, fromStdinByURI.args)
+	assert.True(t, fromStdinByURI.stdin)
+
+	remote, err := newRunInputs(nil, "s3://bucket/in.json", "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--input-file", "s3://bucket/in.json"}, remote.args)
+	assert.False(t, remote.stdin)
+	assert.Empty(t, remote.mounts)
 }
