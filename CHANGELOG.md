@@ -37,6 +37,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   read it.
 - `pixxel-clay` requires `boto3>=1.28.0`, the first version that reads
   `AWS_ENDPOINT_URL`.
+- `clay block assets upload` sets each S3 object's `Content-Type` from the file
+  extension (for example `image/webp`). Before, S3 stored every file as
+  `binary/octet-stream`.
 - The code samples in the progress, logging, I/O, tutorial and FAQ pages run
   against the current SDK, and the YAML samples in the spec page parse.
 - The reference pages no longer describe features Clay does not have: API
