@@ -4,6 +4,7 @@ import sys
 from typing import NoReturn, Optional, Sequence, Type
 
 from clay.core import BlockWrapper
+from clay.inputs import InputError
 from clay.runners.runner import JobRunner
 
 INPUT_ERROR_EXIT_CODE = 2
@@ -26,7 +27,11 @@ class _ArgumentParser(argparse.ArgumentParser):
 
 def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Parse the block's command line. `--help` prints the usage and exits; an unknown flag exits with code 2."""
-    parser = _ArgumentParser(allow_abbrev=False, description="Run the block one time with the given inputs.")
+    parser = _ArgumentParser(
+        allow_abbrev=False,
+        description="Run the block one time with the given inputs.",
+        epilog="Inputs that are not given get the default from clay.yaml.",
+    )
     parser.add_argument("--input", dest="input_json", default=None, metavar="JSON", help="the input list as JSON")
     parser.add_argument(
         "--input-uri", dest="input_uri", default=None, metavar="URI",
@@ -65,8 +70,10 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
         → `INPUT_JSON` → `[{}]`. Passing either CLI flag discards both function
         arguments, so a CLI flag can never be outranked by a programmatic one.
 
-    Exits with code 2 and prints the usage when the command line has an unknown flag.
-    `--help` prints the usage and exits without running the block.
+    Inputs that are missing get their `default:` from clay.yaml.
+
+    Exits with code 2 and one `error:` line for each problem when the flags or the
+    inputs do not match clay.yaml. The block's `setup()` does not run in that case.
 
     Raises:
         FileNotFoundError:
@@ -79,13 +86,18 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
     if cli_args.input_json is not None or cli_args.input_uri is not None:
         input_json, input_uri = cli_args.input_json, cli_args.input_uri
 
-    runner = JobRunner(
-        block_name=name,
-        block_class=block,
-        block_args={"config": cfg_path},
-        cfg_path=cfg_path,
-        input_json=input_json,
-        input_uri=input_uri,
-    )
-    return runner.start()
+    try:
+        runner = JobRunner(
+            block_name=name,
+            block_class=block,
+            block_args={"config": cfg_path},
+            cfg_path=cfg_path,
+            input_json=input_json,
+            input_uri=input_uri,
+        )
+        return runner.start()
+    except InputError as exc:
+        for line in exc.errors:
+            print(f"error: {line}", file=sys.stderr)
+        sys.exit(INPUT_ERROR_EXIT_CODE)
 

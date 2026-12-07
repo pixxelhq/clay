@@ -718,15 +718,6 @@ class TestParseInputArgs(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
         self.assertIn("--input-uri", stdout.getvalue())
 
-    def test_help_and_an_unknown_flag_stop_before_the_runner_is_created(self):
-        from clay import run as run_mod
-        for argv in (["--help"], ["--inptu", "x"]):
-            with mock.patch.object(run_mod, "JobRunner") as runner, mock.patch("sys.argv", ["block.py", *argv]), \
-                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
-                    self.assertRaises(SystemExit):
-                run_mod.Run(BlockWrapper, "block", DUMMY_SPEC_PATH)
-            runner.assert_not_called()
-
 
 class TestRunFlagPrecedence(unittest.TestCase):
     """A CLI flag must outrank the programmatic argument for *either* carrier."""

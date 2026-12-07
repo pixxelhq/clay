@@ -40,8 +40,26 @@ clay run my-block:v1.0.0 --input "$(cat sample-input.json)"
 If neither flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JSON`
 (section 4).
 
-An unknown flag prints `error: unknown flag --inptu` and the usage, and exits with code 2.
-`--help` prints the usage and exits without running the block.
+The input JSON is the input list, or an object with one key for each input. Inputs given as `""`
+get the `default` from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes
+them as an argument (or takes `**kwargs`). In an input list, the `format` and `type` given are
+kept; missing ones come from `clay.yaml`.
+
+Clay checks the inputs before the block's `setup()` runs. It reports every problem at once, one
+`error:` line each on stderr, sends a failure callback with failure type `bad_request`, and exits
+with code 2. For example:
+
+```text
+error: unknown input "txt" (declared: text, scale)
+error: missing required input "text"
+error: input "scale" must be an integer, got "abc"
+```
+
+It also stops when the input JSON is not valid, or when an input has no `format` or an unknown
+`format` in `clay.yaml` or the input. An input is required when it has no `default` in
+`clay.yaml` and `preprocess()` has a parameter of that name without a default. An unknown flag
+prints `error: unknown flag --inptu` and the usage, and exits with code 2. `--help` prints the
+usage and exits without running the block.
 If your `entry.py` reads its own flags, pass Clay the arguments it did not use, so
 `--input` and `--input-uri` still work:
 
@@ -95,10 +113,10 @@ filter above:
   Clay ignores both arguments.
   The first one that is set and not empty wins. An empty `--input-uri`, `--input` or
   `INPUT_JSON_URI` reads the same as unset. `INPUT_JSON` is different: if it is set to an empty
-  string, Clay uses it and fails to parse it as JSON.
-- **No input**: If nothing is set, the input is `[{}]`. That item has no `format`, so the block
-  fails with `KeyError: 'format'` before it sends any callback. A block with no inputs must get an
-  empty list, for example `--input '[]'`.
+  string, Clay uses it and stops with `error: input JSON is not valid`.
+  Inputs that are still missing get their `default` from `clay.yaml` (section 2).
+- **No input**: If nothing is set, the input is `[{}]`, which gives no inputs. A block runs
+  without any input when none of its inputs is required (section 2).
 - **`INPUT_JSON_URI`**: an `s3://` URI Clay downloads the array from instead of reading it
   inline. Use it for large inputs.
 - **Usage**: For local runs, set `INPUT_JSON` manually or use the test_block.py script, which sets
