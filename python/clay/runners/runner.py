@@ -14,7 +14,14 @@ from clay import utils
 from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback
 from clay.core import BaseRunner, BlockWrapper
 from clay.exceptions import FailedExecutionException
-from clay.inputs import InputError, parse_input_document, read_input_file, required_inputs, resolve_inputs
+from clay.inputs import (
+    InputError,
+    accepted_inputs,
+    parse_input_document,
+    read_input_file,
+    required_inputs,
+    resolve_inputs,
+)
 from clay.logger import ClayLogger
 from clay.storage.fs import create_provider, process_input_list, process_output_list, process_spec_files
 from clay.utils import get_current_utc_time_iso, yaml_to_namespace
@@ -217,6 +224,7 @@ class JobRunner(BaseRunner):
             self._params.get_input_assignments(),
             declared,
             required_inputs(self._block_class.preprocess, declared),
+            accepted_inputs(self._block_class.preprocess),
         )
 
     def _input_json_to_data_types(self, input_json: List[Dict[str, Any]]) -> None:

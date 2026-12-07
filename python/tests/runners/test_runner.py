@@ -694,6 +694,12 @@ class TestParseInputArgs(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("error: unknown flag --input-u", stderr)
 
+    def test_an_empty_argument_exits_with_code_2(self):
+        code, stderr = self._exit([""])
+
+        self.assertEqual(code, 2)
+        self.assertIn("error: unexpected argument ''", stderr)
+
     def test_help_exits_with_code_0(self):
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout), self.assertRaises(SystemExit) as raised:

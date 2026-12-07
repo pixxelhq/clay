@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
@@ -275,6 +276,16 @@ type Mount struct {
 	Source, Target string
 }
 
+// option is the --mount value. Docker reads it as CSV, so a path with a
+// comma is quoted.
+func (m Mount) option() string {
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	_ = w.Write([]string{"type=bind", "source=" + m.Source, "target=" + m.Target, "readonly"})
+	w.Flush()
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
 // RunOptions are the docker run settings that clay run sets.
 type RunOptions struct {
 	Env    []string
@@ -313,7 +324,7 @@ func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []str
 		args = append(args, "-e", env)
 	}
 	for _, m := range opts.Mounts {
-		args = append(args, "--mount", fmt.Sprintf("type=bind,source=%s,target=%s,readonly", m.Source, m.Target))
+		args = append(args, "--mount", m.option())
 	}
 
 	return append(args, image)

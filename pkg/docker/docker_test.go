@@ -322,6 +322,11 @@ func TestBuildDockerRunArgs_Gpu(t *testing.T) {
 	assert.Equal(t, []string{"run", "--rm", "demo:test"}, args)
 }
 
+func TestMountOption_QuotesAPathWithAComma(t *testing.T) {
+	m := Mount{Source: "/data/scene,v2.tif", Target: "/clay/host/0/scene,v2.tif"}
+	assert.Equal(t, `type=bind,"source=/data/scene,v2.tif","target=/clay/host/0/scene,v2.tif",readonly`, m.option())
+}
+
 func TestBuildDockerRunArgs_StdinEnvAndReadOnlyMounts(t *testing.T) {
 	args := buildDockerRunArgs("demo:test", RunOptions{
 		Env:    []string{"A=1"},

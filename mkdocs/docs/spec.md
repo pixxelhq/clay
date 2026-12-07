@@ -237,7 +237,7 @@ List of inputs the block accepts. See [Input/Output & Datatypes](IO.md) for supp
 | `description` | string | No | Human-readable description |
 | `display_name` | string | No | Display name for UIs |
 | `is_artifact` | bool | No | Whether this is a file artifact. For inputs, the runtime uses it when the run's input has no `is_artifact`. For outputs, the `is_artifact` of the datatype the block returns decides. Default: `true` for `raster`, `vector` and `tabular`; `false` for the others |
-| `default` | any | No | Used when the input is left out of the run or its `value` is `""`. See the note below |
+| `default` | any | No | Used when the input's `value` is `""`, or when the input is left out of the run and `preprocess()` takes it. See the note below |
 | `properties` | object | No | Format-specific properties |
 | `validation` | object | No | Validation rules — see [Validation Rules](#validation-rules) |
 

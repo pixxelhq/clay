@@ -21,8 +21,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay run --input text="I love it" --input scale=1` sets inputs by name;
   `format` and `type` come from `clay.yaml` in the image. `name.field=value`
   sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
-  and `name=@input1.json` reads the whole input from a file. The JSON list of
-  inputs still works.
+  and `name=@input1.json` reads the input from a file: an object with a
+  `value` key is the whole input, and any other JSON, such as GeoJSON, is its
+  value. The JSON list of inputs still works.
 - `clay run --input-file` reads inputs from a local path, a URI such as
   `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
   object with one key for each input. `--input` flags override it.
@@ -32,10 +33,15 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
   unknown name, a missing required input, a value of the wrong type or
   malformed JSON gives one `error:` line each, all at once, a `bad_request`
-  failure callback and exit code 2. Inputs that are left out or empty get
-  their `clay.yaml` default. `clay.testing.run_block` runs the same checks.
+  failure callback and exit code 2. Empty inputs get their `clay.yaml`
+  default, and so do inputs that are left out when `preprocess()` takes
+  them. `clay.testing.run_block` runs the same checks.
 - The block rejects unknown flags with exit code 2, and `--help` prints its
   usage without running the block: `clay run <image> -- --help`.
+- `--input name=value` and `--input-file` need an image built with this
+  release. An image with an older `pixxel-clay` reads only the JSON list in
+  `--input` and `--input-uri`; rebuild it with `clay build` to use the new
+  forms.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the

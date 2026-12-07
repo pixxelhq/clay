@@ -39,7 +39,11 @@ func newRunInputs(inputs []string, inputFile, inputURI string) (*runInputs, erro
 		r.args = append(r.args, "--input-file", file)
 	}
 	if inputURI != "" {
-		r.args = append(r.args, "--input-uri", inputURI)
+		uri, err := r.inputFileValue(inputURI)
+		if err != nil {
+			return nil, err
+		}
+		r.args = append(r.args, "--input-uri", uri)
 	}
 	return r, nil
 }

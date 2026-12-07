@@ -13,7 +13,7 @@ import yaml
 from moto import mock_aws
 
 from clay import BlockWrapper
-from clay.inputs import InputError, read_input_file, required_inputs, resolve_inputs
+from clay.inputs import InputError, accepted_inputs, read_input_file, required_inputs, resolve_inputs
 from clay.run import Run
 
 DECLARED = {
@@ -72,6 +72,40 @@ def test_at_file_loads_the_whole_input_object(tmp_path) -> None:
         "name": "image", "value": "s3://bucket/scene.tif", "properties": {"bands": ["B4"]},
         "format": "raster", "type": "url", "is_artifact": True,
     }
+
+
+AOI = {"type": "FeatureCollection", "features": []}
+VECTOR = {"aoi": {"name": "aoi", "format": "vector", "type": "url", "default": "s3://b/aoi.geojson"}}
+
+
+def test_an_object_without_a_value_key_is_the_value_itself(tmp_path) -> None:
+    geojson = tmp_path / "aoi.geojson"
+    geojson.write_text(json.dumps(AOI))
+
+    from_document = resolve_inputs({"aoi": AOI}, [], VECTOR)
+    from_file = resolve_inputs(None, [f"aoi=@{geojson}"], VECTOR)
+
+    assert from_document[0]["value"] == from_file[0]["value"] == json.dumps(AOI)
+    assert from_document[0]["type"] == "url"
+
+
+def test_an_input_left_out_gets_its_default_only_if_preprocess_takes_it() -> None:
+    inputs = resolve_inputs({"text": "x"}, [], DECLARED, accepted={"self", "text"})
+
+    assert [i["name"] for i in inputs] == ["text"]
+
+
+def test_accepted_inputs_are_the_preprocess_arguments() -> None:
+    class Named(BlockWrapper):
+        async def preprocess(self, text, scale=1):
+            return {}
+
+    class Open(BlockWrapper):
+        async def preprocess(self, text, **inputs):
+            return {}
+
+    assert accepted_inputs(Named.preprocess) == {"self", "text", "scale"}
+    assert accepted_inputs(Open.preprocess) is None
 
 
 def test_an_object_document_is_short_for_the_old_list() -> None:

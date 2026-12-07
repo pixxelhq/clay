@@ -202,7 +202,7 @@ clay run [IMAGE] [ARGS...] [flags]
 | `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
 | `--input-uri` | The same as `--input-file` | — |
 
-The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default`. For example, in the project folder:
+The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default` when `preprocess()` takes them. For example, in the project folder:
 
 ```shell
 clay run --input text="I love it" --input scale=1

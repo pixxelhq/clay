@@ -14,7 +14,7 @@ class _ArgumentParser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
         prefix = "unrecognized arguments: "
         if message.startswith(prefix):
-            unknown = message[len(prefix):].split()[0]
+            unknown = (message[len(prefix):].split() or ["''"])[0]
             message = f"unknown flag {unknown}" if unknown.startswith("-") else f"unexpected argument {unknown}"
         self.print_usage(sys.stderr)
         self.exit(INPUT_ERROR_EXIT_CODE, f"error: {message}\n")

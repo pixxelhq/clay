@@ -50,17 +50,27 @@ def required_inputs(preprocess: Callable[..., Any], declared: Dict[str, Dict[str
     }
 
 
+def accepted_inputs(preprocess: Callable[..., Any]) -> Optional[Set[str]]:
+    """The argument names of `preprocess`, or None when it takes `**kwargs`."""
+    parameters = inspect.signature(preprocess).parameters.values()
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters):
+        return None
+    return {p.name for p in parameters}
+
+
 def resolve_inputs(
     document: Any,
     assignments: Iterable[str],
     declared: Dict[str, Dict[str, Any]],
     required: Iterable[str] = (),
+    accepted: Optional[Iterable[str]] = None,
 ) -> List[Dict[str, Any]]:
     """Return the input list for the job runner.
 
     `document` is the parsed input JSON: the list of input objects, or an object with one key
     for each input name. `assignments` are `--input name=value` flags; they override the
-    document. Inputs that are left out or empty get the `default:` from clay.yaml.
+    document. Inputs that are empty get the `default:` from clay.yaml, and so do inputs that
+    are left out when they are in `accepted` (all inputs when `accepted` is None).
 
     Raises:
         InputError: with all problems found, not only the first.
@@ -69,11 +79,11 @@ def resolve_inputs(
     given = _inputs_from_document(document, errors)
     for assignment in assignments:
         _assign(assignment, given, declared, errors)
-    _fill_from_spec(given, declared)
+    _fill_from_spec(given, declared, None if accepted is None else set(accepted))
     errors += _check(given, declared, required)
     if errors:
         raise InputError(errors)
-    return list(given.values())
+    return [_with_text_value(entry) for entry in given.values()]
 
 
 def _inputs_from_document(document: Any, errors: List[str]) -> Dict[str, Dict[str, Any]]:
@@ -82,7 +92,7 @@ def _inputs_from_document(document: Any, errors: List[str]) -> Dict[str, Dict[st
         return given
     if isinstance(document, dict):
         for name, value in document.items():
-            given[name] = {**value, "name": name} if isinstance(value, dict) else {"name": name, "value": value}
+            given[name] = {**value, "name": name} if _is_input_object(value) else {"name": name, "value": value}
         return given
     if not isinstance(document, list):
         errors.append("input JSON must be a list of inputs or an object with one key for each input")
@@ -110,7 +120,7 @@ def _assign(assignment: str, given: Dict[str, Dict[str, Any]], declared: Dict[st
         value = _load_json_file(raw[1:], assignment, errors)
         if value is _UNREADABLE:
             return
-        if not keys and isinstance(value, dict):
+        if not keys and _is_input_object(value):
             given[name] = {**value, "name": name}
             return
     elif keys or _expects_json(declared.get(name)):
@@ -125,6 +135,18 @@ def _assign(assignment: str, given: Dict[str, Dict[str, Any]], declared: Dict[st
             errors.append(f'--input "{assignment}": {path} is inside a field that is not an object')
             return
     target[(keys or ["value"])[-1]] = value
+
+
+def _is_input_object(value: Any) -> bool:
+    """An object with a "value" key holds the fields of an input; any other JSON is the value itself."""
+    return isinstance(value, dict) and "value" in value
+
+
+def _with_text_value(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """A JSON object or list given as a value, such as inline GeoJSON, is passed on as JSON text."""
+    if isinstance(entry.get("value"), (dict, list)):
+        return {**entry, "value": json.dumps(entry["value"])}
+    return entry
 
 
 def _expects_json(declaration: Optional[Dict[str, Any]]) -> bool:
@@ -149,10 +171,12 @@ def _load_json_file(path: str, assignment: str, errors: List[str]) -> Any:
     return _UNREADABLE
 
 
-def _fill_from_spec(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]]) -> None:
+def _fill_from_spec(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]],
+                    accepted: Optional[Set[str]]) -> None:
     for name, declaration in declared.items():
         entry = given.get(name)
-        if "default" in declaration and (entry is None or entry.get("value", "") == ""):
+        left_out_but_accepted = entry is None and (accepted is None or name in accepted)
+        if "default" in declaration and (left_out_but_accepted or (entry is not None and entry.get("value", "") == "")):
             entry = given.setdefault(name, {"name": name})
             entry["value"] = declaration["default"]
         if entry is not None:

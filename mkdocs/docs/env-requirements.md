@@ -27,7 +27,7 @@ These variables configure how the Clay runtime inside the block container reads 
 |------|---------|
 | `--input name=value` | the value of one input. Can be repeated |
 | `--input name.field=value` | one field of an input, such as `input1.properties.bands=["B4"]` |
-| `--input name=@file.json` | the whole input object, read from a JSON file |
+| `--input name=@file.json` | the input, read from a JSON file: an object with a `value` key is the whole input object; any other JSON, such as GeoJSON, is the value |
 | `--input '<json list>'` | the input list inline. It cannot be combined with other `--input` flags |
 | `--input-file <path\|uri\|->` | a JSON file: a local path, an `s3://` URI Clay downloads, or `-` for stdin. Other URI schemes are not supported |
 | `--input-uri <uri>` | the same as `--input-file` |
@@ -38,14 +38,16 @@ given: `--input id=123` for a `str` input is `"123"`. The value of `name.field=v
 JSON when it parses, and as text otherwise.
 
 The `--input-file` file holds the input list, or an object with one key for each input. A plain
-value is short for `{"value": ...}`; an object can also carry other fields, such as `properties`:
+value is short for `{"value": ...}`. An object with a `value` key can also carry other fields, such
+as `properties`; an object without a `value` key, such as inline GeoJSON, is the value itself:
 
 ```json
 {"input1": {"value": "s3://…", "properties": {"bands": ["B4"]}}, "input2": 5}
 ```
 
-`--input name=value` flags are applied on top of the file. Inputs that are left out, or given as
-`""`, get the `default` from `clay.yaml`. In an input list, the `format` and `type` given are
+`--input name=value` flags are applied on top of the file. Inputs given as `""` get the `default`
+from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes them as an argument
+(or takes `**kwargs`). In an input list, the `format` and `type` given are
 kept; missing ones come from `clay.yaml`.
 
 ```bash

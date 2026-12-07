@@ -12,7 +12,7 @@ import datatypes
 import yaml
 
 from clay.core import BlockWrapper
-from clay.inputs import required_inputs, resolve_inputs
+from clay.inputs import accepted_inputs, required_inputs, resolve_inputs
 
 SPEC_FILE_NAME = "clay.yaml"
 
@@ -175,7 +175,8 @@ def _build_inputs(block_cls: Type[BlockWrapper], spec: Dict[str, Any],
              for name, value in inputs.items()}
 
     built: Dict[str, datatypes.DataWrapper] = {}
-    for fields in resolve_inputs(given, [], declared, required_inputs(block_cls.preprocess, declared)):
+    required = required_inputs(block_cls.preprocess, declared)
+    for fields in resolve_inputs(given, [], declared, required, accepted_inputs(block_cls.preprocess)):
         typed_input: datatypes.DataWrapper = datatypes.FromDict(fields, wrap=True)  # type: ignore[assignment]
         if typed_input.get_format() == datatypes.FormatTypes.RASTER.value:
             typed_input.set_field("stac_url", str(declared[fields["name"]].get("default", "")))

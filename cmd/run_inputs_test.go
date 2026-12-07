@@ -47,8 +47,11 @@ func TestNewRunInputs_MountsLocalFilesReadOnly(t *testing.T) {
 	dir := inTempDir(t, "scene.tif", "image.json", "in.json")
 
 	r, err := newRunInputs([]string{"image=./scene.tif", "meta=@image.json"}, "in.json", "")
-
 	require.NoError(t, err)
+	byURI, err := newRunInputs(nil, "", "in.json")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"--input-uri", "/clay/host/0/in.json"}, byURI.args)
 	assert.Equal(t, []string{
 		"--input", "image=/clay/host/0/scene.tif",
 		"--input", "meta=@/clay/host/1/image.json",
@@ -68,6 +71,11 @@ func TestNewRunInputs_StdinAndRemoteInputFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"--input-file", "-"}, fromStdin.args)
 	assert.True(t, fromStdin.stdin)
+
+	fromStdinByURI, err := newRunInputs(nil, "", "-")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--input-uri", "-"}, fromStdinByURI.args)
+	assert.True(t, fromStdinByURI.stdin)
 
 	remote, err := newRunInputs(nil, "s3://bucket/in.json", "")
 	require.NoError(t, err)
