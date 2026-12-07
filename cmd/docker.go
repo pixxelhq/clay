@@ -299,7 +299,8 @@ func runDockerImageCmd() *cobra.Command {
 			<name>:<version> from clay.yaml, the image that clay build makes.
 
 			[args...] are passed to the container. They need [image] before
-			them, or the first one is taken as the image.
+			them, or the first one is taken as the image. Put -- before flags
+			for the block, such as -- --help, so that clay run does not read them.
 
 			Inputs are checked against the image's clay.yaml before the block
 			starts, and inputs that are left out get their default. Local files
@@ -311,7 +312,7 @@ func runDockerImageCmd() *cobra.Command {
 			clay run --input image=@image.json
 			clay run --input-file inputs.json
 			echo '{"text": "I love it"}' | clay run --input-file -
-			clay run my-block:0.1.0 --help
+			clay run my-block:0.1.0 -- --help
 		`),
 		RunE: runImage,
 		Args: cobra.ArbitraryArgs,

@@ -36,7 +36,7 @@ def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--input-file", dest="input_file", default=None, metavar="PATH|URI|-",
         help="read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin",
     )
-    parser.add_argument("--input-uri", dest="input_uri", default=None, help="deprecated: use --input-file")
+    parser.add_argument("--input-uri", dest="input_uri", default=None, metavar="URI", help="deprecated: use --input-file")
     return parser.parse_args(argv)
 
 

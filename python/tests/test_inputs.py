@@ -131,6 +131,12 @@ def test_all_problems_are_reported_together() -> None:
     ]
 
 
+def test_an_empty_value_without_a_default_is_passed_as_before() -> None:
+    declared = {"scale": {"name": "scale", "format": "number", "type": "int"}}
+
+    assert resolve_inputs({"scale": ""}, [], declared)[0]["value"] == ""
+
+
 def test_an_input_without_a_format_is_an_error() -> None:
     with pytest.raises(InputError, match='input "text" has no format in clay.yaml'):
         resolve_inputs({"text": "x"}, [], {"text": {"name": "text"}})
@@ -275,6 +281,7 @@ def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) 
     assert "error: missing required input \"text\"\n" in stderr
     assert "error: input \"scale\" must be an integer, got \"abc\"\n" in stderr
     assert "Traceback" not in stderr
+    assert stderr.count("unknown input") == 1
     failure = send.call_args.kwargs
     assert failure["status"].value == "failed"
     assert failure["failure_type"].value == "bad_request"

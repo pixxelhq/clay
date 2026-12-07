@@ -185,7 +185,7 @@ def _check_entry(name: str, entry: Dict[str, Any]) -> List[str]:
 
     expected = EXPECTED_VALUE.get(str(entry.get("type") or "").lower())
     value = entry.get("value")
-    if expected is None or value is None:
+    if expected is None or value is None or value == "":
         return []
     try:
         datatypes.cast_typed_value(_as_text(value), entry["type"])

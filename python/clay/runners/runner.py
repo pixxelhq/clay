@@ -378,8 +378,6 @@ class JobRunner(BaseRunner):
         try:
             self._resolve_inputs()
         except InputError as exc:
-            for line in exc.errors:
-                self._logger.error(line)
             self.failure(exc=exc)
             raise
 
