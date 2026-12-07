@@ -198,10 +198,27 @@ clay run [IMAGE] [ARGS...] [flags]
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-e, --env` | Set environment variables (`KEY=VALUE` format) | — |
-| `--input` | JSON input array to pass to the block | — |
-| `--input-uri` | URI of the input JSON, for example `s3://bucket/path/input.json` | — |
+| `--input` | Set an input: `name=value`, `name.field=value` or `name=@file.json`. Can be repeated. A JSON list of inputs is also accepted | — |
+| `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
+| `--input-uri` | Deprecated: use `--input-file` | — |
 
-For example, `clay run --input "$(cat tests/sample_block_inputs.json)"` runs the image that `clay build` made. See [Passing input](env-requirements.md#2-passing-input-input-and-input-uri).
+The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default`. For example, in the project folder:
+
+```shell
+clay run --input text="I love it" --input scale=1
+clay run --input-file tests/sample_block_inputs.json
+echo '{"text": "I love it"}' | clay run --input-file -
+```
+
+Local files are mounted read-only into the container under `/clay/host/`, and the block gets their path in the container. This applies to:
+
+- `--input name=@file.json`, when the file exists;
+- `--input name=value`, when `value` is an existing file or folder and contains a `/` or `\` or has an extension, such as `./scene.tif`. A plain word such as `positive` is passed as text;
+- `--input-file` with a local file.
+
+`--input-file -` connects your stdin to the container. URIs such as `s3://` are passed unchanged.
+
+Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file).
 
 If `gpu: true` is set in `clay.yaml`, the container runs with `--gpus all`. This needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 

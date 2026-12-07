@@ -44,15 +44,19 @@ out = run_block(MyBlock, inputs={"input1": "a", "input2": 5}, spec="tests/clay-s
 ## Inputs and parameters
 
 - `inputs` gives the value of each input by name. The `format` and `type` of
-  each input come from `clay.yaml`. As in a job, an input that you give as `""`
-  gets its `default` from `clay.yaml`, and an input that you leave out is not
-  passed to `preprocess`.
+  each input come from `clay.yaml`. As in a job, an input that you leave out or
+  give as `""` gets its `default` from `clay.yaml`.
 - `params` gives parameter values by name. They replace the `default` of those
   parameters and are converted to the parameter's `type`, as in a job.
 - The [validation rules](spec.md#validation-rules) of the inputs in `clay.yaml`
   apply, as in a job.
-- A name in `inputs` or `params` that `clay.yaml` does not declare raises
-  `ValueError`, which lists the declared names.
+- The inputs are checked as in a job (see
+  [Passing input](env-requirements.md#2-passing-input-input-and-input-file)):
+  an unknown or missing input, a value of the wrong type, or an input without a
+  `format` raises `clay.inputs.InputError`, a `ValueError` that lists all
+  problems.
+- A name in `params` that `clay.yaml` does not declare raises `ValueError`,
+  which lists the declared names.
 
 Files are not downloaded: `run_block` passes an artifact input, such as a
 raster or a vector, to the block as you give it. Use local paths, as text or as

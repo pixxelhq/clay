@@ -18,8 +18,32 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
   variables, callback server, storage or network. `BlockWrapper(config=...)`
   also accepts the specification as a dict.
+- `clay run --input text="I love it" --input scale=1` sets inputs by name;
+  `format` and `type` come from `clay.yaml` in the image. `name.field=value`
+  sets a nested field, such as `image.properties.bands=["B4","B3","B2"]`, and
+  `name=@image.json` reads the whole input from a file. The JSON list of
+  inputs still works.
+- `clay run --input-file` reads inputs from a local path, a URI such as
+  `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
+  object with one key for each input. `--input` flags override it.
+- `clay run` mounts local files named in `--input` and `--input-file`
+  read-only into the container.
+- The block checks its inputs against `clay.yaml` before `setup()` runs. An
+  unknown name, a missing required input, a value of the wrong type or
+  malformed JSON gives one `error:` line each, all at once, a `bad_request`
+  failure callback and exit code 2. Inputs that are left out or empty get
+  their `clay.yaml` default. `clay.testing.run_block` runs the same checks.
+- The block rejects unknown flags with exit code 2, and `--help` prints its
+  usage without running the block: `clay run <image> -- --help`.
+
+### Deprecations
+- `--input-uri` prints a warning; use `--input-file`. It will be removed in
+  Clay 2.0. `INPUT_JSON` and `INPUT_JSON_URI` still work.
 
 ### Bug Fixes
+- An input with a numeric `default:` in `clay.yaml` no longer crashes the
+  block, and a run with no input gives "missing required input" instead of
+  `KeyError: 'format'`.
 - `clay run` and `clay push` check that the image exists with
   `docker image inspect` instead of piping `docker images` into `grep`, so
   they work on Windows, which has no `grep`.

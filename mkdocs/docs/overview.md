@@ -79,7 +79,7 @@ Command-line tool for block development:
 clay new my-block
 cd my-block
 clay build
-clay run --input "$(cat tests/sample_block_inputs.json)"
+clay run --input-file tests/sample_block_inputs.json
 ```
 For complete reference, see [Command Reference](cli-reference.md)
 

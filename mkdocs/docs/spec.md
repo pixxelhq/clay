@@ -236,15 +236,15 @@ List of inputs the block accepts. See [Input/Output & Datatypes](IO.md) for supp
 | `type` | string | Yes | Value type: `url`, `str`, `int`, `float`, `bool` |
 | `description` | string | No | Human-readable description |
 | `display_name` | string | No | Display name for UIs |
-| `is_artifact` | bool | No | Whether this is a file artifact. Clay does not read this field from `clay.yaml`; it is stored with the spec in the registry. At runtime, the `is_artifact` of the run's input (for inputs) or of the datatype the block returns (for outputs) decides. Default: `true` for `raster`, `vector` and `tabular`; `false` for the others |
-| `default` | string | No | Used when the input's `value` is `""`. See the note below |
+| `is_artifact` | bool | No | Whether this is a file artifact. For inputs, the runtime uses it when the run's input has no `is_artifact`. For outputs, the `is_artifact` of the datatype the block returns decides. Default: `true` for `raster`, `vector` and `tabular`; `false` for the others |
+| `default` | any | No | Used when the input is left out of the run or its `value` is `""`. See the note below |
 | `properties` | object | No | Format-specific properties |
 | `validation` | object | No | Validation rules — see [Validation Rules](#validation-rules) |
 
 !!! note "What the runtime reads"
-    At run time, `format`, `type` and `is_artifact` come from the run's input JSON, not from `clay.yaml`. From each input in `clay.yaml`, the runtime reads only `name`, `default` and `validation`.
+    At run time, `format`, `type` and `is_artifact` given in the run's input JSON are kept; the ones it leaves out come from `clay.yaml`. The runtime also reads `name`, `default` and `validation` from `clay.yaml`.
 
-    `default` applies only to inputs that are in the run's input list. Write it as text: a number such as `default: 5` makes the run fail with a `TypeError`; write `default: "5"`. For a `raster` input whose run input has no `stac_url`, Clay also sets `stac_url` to `default` and reads it as a STAC JSON file (a local path or an `http(s)` URL), even when `value` is set. If the `default` of a `raster` input is not a STAC item, pass `stac_url` in every run.
+    An input without a `default` is required when `preprocess()` has a parameter of that name without a Python default. Inputs are checked before `setup()` runs; see [What Clay checks and when](#what-clay-checks-and-when). For a `raster` input whose run input has no `stac_url`, Clay also sets `stac_url` to `default` and reads it as a STAC JSON file (a local path or an `http(s)` URL), even when `value` is set. If the `default` of a `raster` input is not a STAC item, pass `stac_url` in every run.
 
 **Example:**
 ```yaml
@@ -409,7 +409,7 @@ gpu: true
 
 Environment variables that the Clay runtime sets when it creates the block, before `setup()` runs. A variable that is already set in the container, for example with `clay run -e`, keeps its value. Values are converted to text. These variables are not written into the Dockerfile.
 
-Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 11 of [Environment Variables](env-requirements.md)), and downloads the `--input-uri` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
+Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 11 of [Environment Variables](env-requirements.md)), and downloads the `--input-file` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
 
 ```yaml
 env:
@@ -430,6 +430,7 @@ env:
 | When Clay generates the Dockerfile | Clay CLI | `build` exists, `python-version` is `"3.10"`, `"3.11"` or `"3.12"`, `gdal: true` is not used with `"3.11"` without conda, and the project has a block package with an `entry.py` |
 | `clay publish`, before the build | Clay CLI, by asking the registry | `name` and `version` are not already published |
 | `clay publish`, after the image is built and pushed | Clay registry | `version` is a semantic version, `kind` is `block`, `type` is `processing`, `source` or `visualization`, and `name`, `apiVersion` and `author` are not empty |
+| Block start, before `setup()` | Python runtime | Each input of the run is declared in `inputs`, required inputs are given, `int`, `float` and `bool` values have that type, the input JSON is valid, and each input has a known `format`. On failure, the block prints one `error:` line for each problem, sends a `bad_request` failure callback and exits with code 2. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file) |
 | Block start | Python runtime | `inputs` and `outputs` exist (a block with no inputs needs `inputs: []`), and each parameter has `name`, `type` and `default` |
 | Before `preprocess()` | Python runtime | The [validation rules](#validation-rules) of `string`, `number` and `date` inputs |
 | After `postprocess()` | Python runtime | Each returned output is declared in `outputs`, and the `properties` keys are valid for its format |
