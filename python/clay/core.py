@@ -21,6 +21,7 @@ from clay.exceptions import FailedExecutionException
 from clay.logger import ClayLogger
 from clay.utils import (
     cast_inputs,
+    dict_to_namespace,
     yaml_to_namespace,
 )
 
@@ -52,18 +53,19 @@ class BlockWrapper:
 
     def __init__(
         self,
-        config: str,
+        config: Union[str, Dict[str, Any]],
         logger: Optional[Logger] = None,
         enable_debug_logs: Optional[bool] = None,
     ) -> None:
         """
         Args:
-            config (str): Path to block specification file.
+            config (Union[str, Dict[str, Any]]): Path to the block specification file,
+                or the specification itself as a dict.
             logger (Optional[Logger], optional):
                 Custom logger. If not provided, _clay_ uses it's internal default logger.
                 Defaults to None.
         """
-        self.config = yaml_to_namespace(config)
+        self.config = dict_to_namespace(config) if isinstance(config, dict) else yaml_to_namespace(config)
         self.enable_debug_logs = enable_debug_logs
         if logger is None:
             log_level = logging.DEBUG if self.enable_debug_logs else logging.INFO

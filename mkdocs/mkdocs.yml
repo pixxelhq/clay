@@ -231,4 +231,5 @@ nav:
   - Reference:
     - CLI Reference: "cli-reference.md"
     - Logging: "logging.md"
+    - Testing a Block: "testing.md"
   - FAQs: "faq.md"

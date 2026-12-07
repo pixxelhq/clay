@@ -15,8 +15,17 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `preprocess`, `inference` and `postprocess` can be plain `def` as well as
   `async def`, and a block can mix the two. `clay new` generates plain `def`
   stages.
+- `clay completion bash|zsh|fish|powershell` prints a shell completion script.
+- `clay.testing.run_block(MyBlock, inputs={...}, params={...})` runs a block in
+  a test and returns its outputs as plain values, such as `25` instead of
+  `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
+  variables, callback server, storage or network. `BlockWrapper(config=...)`
+  also accepts the specification as a dict.
 
 ### Bug Fixes
+- `clay run` and `clay push` check that the image exists with
+  `docker image inspect` instead of piping `docker images` into `grep`, so
+  they work on Windows, which has no `grep`.
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands
   and features that exist: the job runner (there is no HTTP runner), the
   GoReleaser download names, and `clay block list` instead of
