@@ -1,19 +1,33 @@
 import argparse
 import os
-from typing import Optional, Type
+import sys
+from typing import List, NoReturn, Optional, Type
 
 from clay.core import BlockWrapper
 from clay.runners.runner import JobRunner
 
+INPUT_ERROR_EXIT_CODE = 2
 
-def _parse_input_args() -> argparse.Namespace:
-    """Parse --input and --input-uri CLI flags if present.
-    """
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--input", dest="input_json", default=None, help="JSON input array")
-    parser.add_argument("--input-uri", dest="input_uri", default=None, help="URI to input JSON (e.g. s3://...)")
-    args, _ = parser.parse_known_args()
-    return args
+
+class _ArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        prefix = "unrecognized arguments: "
+        if message.startswith(prefix):
+            unknown = (message[len(prefix):].split() or ["''"])[0]
+            message = f"unknown flag {unknown}" if unknown.startswith("-") else f"unexpected argument {unknown}"
+        self.print_usage(sys.stderr)
+        self.exit(INPUT_ERROR_EXIT_CODE, f"error: {message}\n")
+
+
+def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    """Parse the block's command line. `--help` prints the usage and exits; an unknown flag exits with code 2."""
+    parser = _ArgumentParser(allow_abbrev=False, description="Run the block one time with the given inputs.")
+    parser.add_argument("--input", dest="input_json", default=None, metavar="JSON", help="the input list as JSON")
+    parser.add_argument(
+        "--input-uri", dest="input_uri", default=None, metavar="URI",
+        help="read the input list from a URI such as s3://bucket/in.json",
+    )
+    return parser.parse_args(argv)
 
 
 def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
@@ -41,12 +55,12 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
         → `INPUT_JSON` → `[{}]`. Passing either CLI flag discards both function
         arguments, so a CLI flag can never be outranked by a programmatic one.
 
+    Exits with code 2 and prints the usage when the command line has an unknown flag.
+    `--help` prints the usage and exits without running the block.
+
     Raises:
         FileNotFoundError:
             Raised when `cfg_path` does not exist.
-        ValueError:
-            Raised when the runner requires a set of command line arguments but no arguments
-            were provided.
     """
     if not os.path.exists(cfg_path):
         raise FileNotFoundError(cfg_path)

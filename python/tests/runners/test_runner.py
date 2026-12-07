@@ -1,4 +1,6 @@
 # type: ignore
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -651,13 +653,19 @@ class TestRunnerConfigInputResolution(unittest.TestCase):
 
 
 class TestParseInputArgs(unittest.TestCase):
-    """`Run()` parses sys.argv for every block, so it must not hijack a block's own flags."""
+    """`Run()` owns the block's command line: a mistyped flag must not run the block with no input."""
 
     @staticmethod
     def _parse(argv):
         from clay.run import _parse_input_args
-        with mock.patch("sys.argv", ["block.py"] + argv):
-            return _parse_input_args()
+        return _parse_input_args(argv)
+
+    def _exit(self, argv):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(SystemExit) as raised:
+            self._parse(argv)
+        return raised.exception.code, stderr.getvalue()
 
     def test_parses_both_flags(self):
         args = self._parse(["--input", FLAT_SPEC, "--input-uri", "s3://b/i.json"])
@@ -671,24 +679,41 @@ class TestParseInputArgs(unittest.TestCase):
         self.assertIsNone(args.input_json)
         self.assertIsNone(args.input_uri)
 
-    def test_a_blocks_own_flags_are_left_alone(self):
-        args = self._parse(["--threshold", "0.4", "--verbose"])
+    def test_an_unknown_flag_exits_with_code_2(self):
+        code, stderr = self._exit(["--inptu", "x"])
 
-        self.assertIsNone(args.input_json)
-        self.assertIsNone(args.input_uri)
+        self.assertEqual(code, 2)
+        self.assertIn("error: unknown flag --inptu", stderr)
+        self.assertIn("usage:", stderr)
 
-    def test_an_ambiguous_prefix_does_not_exit(self):
-        """With allow_abbrev on, `--inp` is ambiguous between the two flags and argparse
-        calls sys.exit(2) — a block owning such a flag would crash inside Run()."""
-        args = self._parse(["--inp", "0.4"])
+    def test_an_abbreviation_is_an_unknown_flag(self):
+        code, stderr = self._exit(["--input-u", "s3://b/i.json"])
 
-        self.assertIsNone(args.input_json)
-        self.assertIsNone(args.input_uri)
+        self.assertEqual(code, 2)
+        self.assertIn("error: unknown flag --input-u", stderr)
 
-    def test_an_abbreviation_is_not_treated_as_a_clay_flag(self):
-        args = self._parse(["--input-u", "s3://b/i.json"])
+    def test_an_empty_argument_exits_with_code_2(self):
+        code, stderr = self._exit([""])
 
-        self.assertIsNone(args.input_uri)
+        self.assertEqual(code, 2)
+        self.assertIn("error: unexpected argument ''", stderr)
+
+    def test_help_exits_with_code_0(self):
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout), self.assertRaises(SystemExit) as raised:
+            self._parse(["--help"])
+
+        self.assertEqual(raised.exception.code, 0)
+        self.assertIn("--input-uri", stdout.getvalue())
+
+    def test_help_and_an_unknown_flag_stop_before_the_runner_is_created(self):
+        from clay import run as run_mod
+        for argv in (["--help"], ["--inptu", "x"]):
+            with mock.patch.object(run_mod, "JobRunner") as runner, mock.patch("sys.argv", ["block.py", *argv]), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit):
+                run_mod.Run(BlockWrapper, "block", DUMMY_SPEC_PATH)
+            runner.assert_not_called()
 
 
 class TestRunFlagPrecedence(unittest.TestCase):

@@ -40,6 +40,9 @@ clay run my-block:v1.0.0 --input "$(cat sample-input.json)"
 If neither flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JSON`
 (section 4).
 
+An unknown flag prints `error: unknown flag --inptu` and the usage, and exits with code 2.
+`--help` prints the usage and exits without running the block.
+
 !!! note
     Clay does not read `INPUT_JSON_ENV_KEY`. It always reads `INPUT_JSON`.
 
