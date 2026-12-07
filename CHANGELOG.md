@@ -20,8 +20,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   also accepts the specification as a dict.
 - `clay run --input text="I love it" --input scale=1` sets inputs by name;
   `format` and `type` come from `clay.yaml` in the image. `name.field=value`
-  sets a nested field, such as `image.properties.bands=["B4","B3","B2"]`, and
-  `name=@image.json` reads the whole input from a file. The JSON list of
+  sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
+  and `name=@input1.json` reads the whole input from a file. The JSON list of
   inputs still works.
 - `clay run --input-file` reads inputs from a local path, a URI such as
   `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an

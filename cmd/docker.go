@@ -308,8 +308,8 @@ func runDockerImageCmd() *cobra.Command {
 		`),
 		Example: heredoc.Doc(`
 			clay run --input text="I love it" --input scale=1
-			clay run my-block:0.1.0 --input image=./scene.tif --input 'image.properties.bands=["B4","B3","B2"]'
-			clay run --input image=@image.json
+			clay run my-block:0.1.0 --input input1=./scene.tif --input 'input1.properties.bands=["B4","B3","B2"]'
+			clay run --input input1=@input1.json
 			clay run --input-file inputs.json
 			echo '{"text": "I love it"}' | clay run --input-file -
 			clay run my-block:0.1.0 -- --help

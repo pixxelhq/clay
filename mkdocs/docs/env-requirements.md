@@ -26,7 +26,7 @@ These variables configure how the Clay runtime inside the block container reads 
 | flag | carries |
 |------|---------|
 | `--input name=value` | the value of one input. Can be repeated |
-| `--input name.field=value` | one field of an input, such as `image.properties.bands=["B4"]` |
+| `--input name.field=value` | one field of an input, such as `input1.properties.bands=["B4"]` |
 | `--input name=@file.json` | the whole input object, read from a JSON file |
 | `--input '<json list>'` | the input list inline. It cannot be combined with other `--input` flags |
 | `--input-file <path\|uri\|->` | a JSON file: a local path, an `s3://` URI Clay downloads, or `-` for stdin. Other URI schemes are not supported |
@@ -41,7 +41,7 @@ The `--input-file` file holds the input list, or an object with one key for each
 value is short for `{"value": ...}`; an object can also carry other fields, such as `properties`:
 
 ```json
-{"text": "I love it", "image": {"value": "s3://…", "properties": {"bands": ["B4"]}}}
+{"input1": {"value": "s3://…", "properties": {"bands": ["B4"]}}, "input2": 5}
 ```
 
 `--input name=value` flags are applied on top of the file. Inputs that are left out, or given as
