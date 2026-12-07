@@ -270,7 +270,20 @@ func ImageExists(image string) error {
 	return commandError("docker image inspect", err, "")
 }
 
-func Run(image string, args []string, envVars []string, cfg *config.Config) error {
+// Mount is a host file or folder that the container reads at Target.
+type Mount struct {
+	Source, Target string
+}
+
+// RunOptions are the docker run settings that clay run sets.
+type RunOptions struct {
+	Env    []string
+	Mounts []Mount
+	// Stdin connects the terminal's stdin to the container.
+	Stdin bool
+}
+
+func Run(image string, args []string, opts RunOptions, cfg *config.Config) error {
 	fmt.Printf("🧐 Searching image %s \n", image)
 	err := ImageExists(image)
 	if errors.Is(err, ErrDoesNotExists) {
@@ -280,18 +293,27 @@ func Run(image string, args []string, envVars []string, cfg *config.Config) erro
 		return fmt.Errorf("failed to look up image %s: %w\nhint: check that you can run 'docker images'", image, err)
 	}
 
-	runArgs := buildDockerRunArgs(image, envVars, cfg)
+	runArgs := buildDockerRunArgs(image, opts, cfg)
 	runCmd := exec.Command("docker", append(runArgs, args...)...)
+	if opts.Stdin {
+		runCmd.Stdin = os.Stdin
+	}
 	return runDocker(runCmd, "docker run")
 }
 
-func buildDockerRunArgs(image string, envVars []string, cfg *config.Config) []string {
+func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []string {
 	args := []string{"run", "--rm"}
+	if opts.Stdin {
+		args = append(args, "-i")
+	}
 	if cfg.Gpu {
 		args = append(args, "--gpus", "all")
 	}
-	for _, env := range envVars {
+	for _, env := range opts.Env {
 		args = append(args, "-e", env)
+	}
+	for _, m := range opts.Mounts {
+		args = append(args, "--mount", fmt.Sprintf("type=bind,source=%s,target=%s,readonly", m.Source, m.Target))
 	}
 
 	return append(args, image)
