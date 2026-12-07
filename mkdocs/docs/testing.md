@@ -27,7 +27,7 @@ This test is for the block that `clay new my-block` creates: `output1` is
 `default` in `clay.yaml`, `5`, and `output1` is `25`.
 
 Call `run_block` from a regular `def` test function, not an `async def` one:
-it runs the block's `async` methods itself. Called while an event loop is
+it starts its own event loop to run the block. Called while an event loop is
 running, it raises `RuntimeError`.
 
 ## clay.yaml
