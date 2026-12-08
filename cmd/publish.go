@@ -29,10 +29,9 @@ func publishBlockToRegistryCmd() *cobra.Command {
 			if dockerRegistry = dockerRegistryFromFlagOrEnv(dockerRegistry); dockerRegistry == "" {
 				return errors.New("no Docker registry given\nhint: pass --docker-registry <host> or set CLAY_DOCKER_REGISTRY")
 			}
-			if clayRegistry == "" {
-				if clayRegistry = os.Getenv("CLAY_REGISTRY_HOST"); clayRegistry == "" {
-					return errors.New("no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST")
-				}
+			var err error
+			if clayRegistry, err = resolveClayRegistryHost(clayRegistry); err != nil {
+				return err
 			}
 			return nil
 		},
