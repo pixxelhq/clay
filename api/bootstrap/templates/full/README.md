@@ -32,6 +32,12 @@ python tests/test_block.py
 
 `pytest` runs the same test.
 
+Run the block without Docker, with your own inputs, as the image runs it:
+
+```shell
+clay run --local --input input1=starting-point --input input2=5
+```
+
 ## Build and run
 
 ```shell

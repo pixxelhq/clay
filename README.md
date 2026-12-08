@@ -111,7 +111,7 @@ Full walkthrough: [**Getting Started**](https://pixxelhq.github.io/clay/getting-
 | `clay init` | Make the current directory a block project, keeping the files already in it |
 | `clay build` | Build a Docker image locally from `clay.yaml` (generates the `Dockerfile` on each build) |
 | `clay dockerfile` | Print the `Dockerfile` that `clay build` generates |
-| `clay run [image]` | Run a block image locally; without `image`, runs `<name>:<version>` from `clay.yaml`. Pass inputs with `--input name=value` or `--input-file <file>` |
+| `clay run [image]` | Run a block image locally; without `image`, runs `<name>:<version>` from `clay.yaml`. Pass inputs with `--input name=value` or `--input-file <file>`. `--local` runs the project code in the current Python environment, without Docker |
 | `clay push [image]` | Push a block image to a Docker registry; without `image`, pushes `<name>:<version>` from `clay.yaml` to `--docker-registry` or `CLAY_DOCKER_REGISTRY` |
 | `clay publish` | Build, push, and register a block in one command |
 | `clay block list --clay-registry <url>` | List blocks in a Clay registry |

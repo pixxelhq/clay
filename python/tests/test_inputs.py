@@ -518,3 +518,14 @@ def test_stdout_stays_json_when_a_c_library_prints_to_a_pipe(tmp_path) -> None:
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"score": 4}
     assert "from C printf" in result.stderr
+
+
+def test_an_empty_callback_endpoint_sends_no_callbacks(run, monkeypatch) -> None:
+    monkeypatch.setenv("CALLBACK_ENDPOINT", "")
+
+    with mock.patch("clay.callback.http_callback.requests.Session.post") as post:
+        code, _, send, _ = run("--input", "text=ab")
+
+    assert code == 0
+    send.assert_not_called()
+    post.assert_not_called()

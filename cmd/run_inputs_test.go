@@ -104,7 +104,7 @@ func TestNewRunInputs_StdinAndRemoteInputFiles(t *testing.T) {
 
 func TestRunCmd_InputFileAndInputURICannotBeCombined(t *testing.T) {
 	t.Cleanup(func() { inputFile, inputURI = "", "" })
-	cmd := runDockerImageCmd()
+	cmd := runCmd()
 	cmd.SetArgs([]string{"--input-file", "a.json", "--input-uri", "b.json"})
 	cmd.SilenceUsage, cmd.SilenceErrors = true, true
 
