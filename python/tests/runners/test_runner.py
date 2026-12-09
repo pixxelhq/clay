@@ -692,6 +692,18 @@ class TestParseInputArgs(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("error: unknown flag --input-u", stderr)
 
+    def test_an_unknown_flag_with_a_value_names_only_the_flag(self):
+        code, stderr = self._exit(["--inptu=x"])
+
+        self.assertEqual(code, 2)
+        self.assertIn("error: unknown flag --inptu\n", stderr)
+
+    def test_an_argument_with_a_space_is_named_whole(self):
+        code, stderr = self._exit(["a b"])
+
+        self.assertEqual(code, 2)
+        self.assertIn("error: unexpected argument 'a b'", stderr)
+
     def test_an_empty_argument_exits_with_code_2(self):
         code, stderr = self._exit([""])
 
@@ -719,10 +731,10 @@ class TestParseInputArgs(unittest.TestCase):
 class TestRunFlagPrecedence(unittest.TestCase):
     """A CLI flag must outrank the programmatic argument for *either* carrier."""
 
-    def _run_kwargs(self, argv, **kwargs):
+    def _run_kwargs(self, process_args, **kwargs):
         from clay import run as run_mod
         with mock.patch.object(run_mod, "JobRunner") as runner, \
-                mock.patch("sys.argv", ["block.py"] + argv):
+                mock.patch("sys.argv", ["block.py"] + process_args):
             run_mod.Run(BlockWrapper, "block", DUMMY_SPEC_PATH, **kwargs)
         return runner.call_args.kwargs
 
@@ -739,6 +751,27 @@ class TestRunFlagPrecedence(unittest.TestCase):
 
         self.assertEqual(kwargs["input_uri"], "s3://b/i.json")
         self.assertIsNone(kwargs["input_json"])
+
+    def test_an_empty_argv_ignores_arguments_that_are_not_for_the_block(self):
+        for process_args in (["-f", "/tmp/kernel.json"], ["--threshold", "0.5"]):
+            kwargs = self._run_kwargs(process_args, input_json=OTHER_SPEC, argv=[])
+
+            self.assertEqual(kwargs["input_json"], OTHER_SPEC)
+
+    def test_argv_is_read_instead_of_sys_argv(self):
+        kwargs = self._run_kwargs(["--threshold", "0.5"], argv=["--input", FLAT_SPEC])
+
+        self.assertEqual(kwargs["input_json"], FLAT_SPEC)
+
+    def test_a_block_with_its_own_flags_passes_the_rest(self):
+        import argparse
+        own_flags = argparse.ArgumentParser()
+        own_flags.add_argument("--threshold", type=float)
+        _, rest = own_flags.parse_known_args(["--threshold", "0.5", "--input", FLAT_SPEC])
+
+        kwargs = self._run_kwargs(["--threshold", "0.5", "--input", FLAT_SPEC], argv=rest)
+
+        self.assertEqual(kwargs["input_json"], FLAT_SPEC)
 
     def test_programmatic_args_are_used_when_no_flags_are_passed(self):
         kwargs = self._run_kwargs([], input_json=OTHER_SPEC)

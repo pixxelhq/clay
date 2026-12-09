@@ -42,6 +42,16 @@ If neither flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JS
 
 An unknown flag prints `error: unknown flag --inptu` and the usage, and exits with code 2.
 `--help` prints the usage and exits without running the block.
+If your `entry.py` reads its own flags, pass Clay the arguments it did not use, so
+`--input` and `--input-uri` still work:
+
+```python
+args, rest = parser.parse_known_args()
+clay.Run(block=MyBlock, name="MyBlock", cfg_path=str(specification_path), argv=rest)
+```
+
+In a Jupyter kernel or a test runner, whose arguments are not for the block, pass
+`argv=[]` so Clay does not read the command line.
 
 !!! note
     Clay does not read `INPUT_JSON_ENV_KEY`. It always reads `INPUT_JSON`.

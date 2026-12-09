@@ -1,7 +1,7 @@
 import argparse
 import os
 import sys
-from typing import List, NoReturn, Optional, Type
+from typing import NoReturn, Optional, Sequence, Type
 
 from clay.core import BlockWrapper
 from clay.runners.runner import JobRunner
@@ -10,16 +10,21 @@ INPUT_ERROR_EXIT_CODE = 2
 
 
 class _ArgumentParser(argparse.ArgumentParser):
+    def parse_args(self, args=None, namespace=None):  # type: ignore[override]
+        parsed, extras = self.parse_known_args(args, namespace)
+        if extras:
+            first = extras[0]
+            if first.startswith("-"):
+                self.error(f"unknown flag {first.split('=', 1)[0]}")
+            self.error(f"unexpected argument {first!r}")
+        return parsed
+
     def error(self, message: str) -> NoReturn:
-        prefix = "unrecognized arguments: "
-        if message.startswith(prefix):
-            unknown = (message[len(prefix):].split() or ["''"])[0]
-            message = f"unknown flag {unknown}" if unknown.startswith("-") else f"unexpected argument {unknown}"
         self.print_usage(sys.stderr)
         self.exit(INPUT_ERROR_EXIT_CODE, f"error: {message}\n")
 
 
-def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     """Parse the block's command line. `--help` prints the usage and exits; an unknown flag exits with code 2."""
     parser = _ArgumentParser(allow_abbrev=False, description="Run the block one time with the given inputs.")
     parser.add_argument("--input", dest="input_json", default=None, metavar="JSON", help="the input list as JSON")
@@ -31,7 +36,8 @@ def _parse_input_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 
 def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
-        input_json: Optional[str] = None, input_uri: Optional[str] = None) -> None:
+        input_json: Optional[str] = None, input_uri: Optional[str] = None,
+        argv: Optional[Sequence[str]] = None) -> None:
     """The general method to execute a block. In most cases, users and programs alike
     should be using this method to run the block. The function looks at a bunch of internal
     environment variables and infers which runner *or execution mode* to use.
@@ -49,6 +55,10 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
         input_uri (Optional[str]):
             URI to input JSON (e.g. s3://...). Overridden by either CLI flag, and takes
             precedence over the env vars.
+        argv (Optional[Sequence[str]]):
+            The arguments to read the flags from. `None` reads `sys.argv[1:]`. An
+            `entry.py` that reads its own flags passes the arguments it did not use;
+            a Jupyter kernel or a test runner passes `[]`.
 
     Resolution order, first one set wins:
         `--input-uri` → `--input` → `input_uri` → `input_json` → `INPUT_JSON_URI`
@@ -65,7 +75,7 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
     if not os.path.exists(cfg_path):
         raise FileNotFoundError(cfg_path)
 
-    cli_args = _parse_input_args()
+    cli_args = _parse_input_args(argv)
     if cli_args.input_json is not None or cli_args.input_uri is not None:
         input_json, input_uri = cli_args.input_json, cli_args.input_uri
 
