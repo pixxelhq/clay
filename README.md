@@ -99,6 +99,9 @@ python tests/test_block.py
 
 # 5. Package into a container
 clay build
+
+# 6. Run the container with the sample inputs
+clay run --input "$(cat tests/sample_block_inputs.json)"
 ```
 
 Full walkthrough: [**Getting Started**](https://pixxelhq.github.io/clay/getting-started/).
