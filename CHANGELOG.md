@@ -19,6 +19,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   GoReleaser download names, and `clay block list` instead of
   `clay list block`. MinIO works through `AWS_ENDPOINT_URL`; `clay block
   assets` accepts AWS S3 URLs only.
+- The README Quickstart ends with `clay run`, and CI runs the Quickstart on
+  each pull request.
 - The CLI reference and getting-started guide list `clay run --input` and
   `--input-uri`, `clay publish --catalog-url`, and which publish flags are
   required, and describe `clay block assets upload-catalog` as it works: it

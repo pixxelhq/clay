@@ -77,6 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      # The runner fails on Python 3.14 until #31 merges. Then remove this pin.
       UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v4
@@ -93,9 +94,11 @@ jobs:
         run: scripts/readme-quickstart.sh "$RUNNER_TEMP/quickstart" 2>&1 | tee "$RUNNER_TEMP/quickstart.log"
       - name: Check the block output
         run: |
-          grep -F '\"status\": \"completed\"' "$RUNNER_TEMP/quickstart.log" \
+          sed -n '/^+ clay run /,$p' "$RUNNER_TEMP/quickstart.log" \
+            | grep -F '\"status\": \"completed\"' \
             | grep -F '\"name\": \"output1\"' \
-            | grep -qF '\"value\": \"25\"'
+            | grep -qF '\"value\": \"25\"' \
+            || { echo "::error::clay run did not complete with output1 = 25"; exit 1; }
 
   ci-python-test:
     runs-on: ubuntu-22.04

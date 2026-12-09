@@ -5,7 +5,12 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-workdir=${1:-$(mktemp -d)}
+if [[ $# -eq 0 ]]; then
+  workdir=$(mktemp -d)
+  trap 'rm -rf "$workdir"' EXIT
+else
+  workdir=$1
+fi
 
 quickstart=$(awk '
   /^## Quickstart/ { in_section = 1; next }
