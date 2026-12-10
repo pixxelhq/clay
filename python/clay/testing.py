@@ -45,8 +45,8 @@ def run_block(
         block_cls: The block class, a subclass of `BlockWrapper`.
         inputs: Input values by input name, for example `{"text": "hello"}`. The
             format and type of each input come from `clay.yaml`. As in a job, an
-            input that is not given or given as `""` gets the `default` from
-            `clay.yaml`, and the inputs are checked against `clay.yaml` before the
+            input that is given as `""`, or left out when `preprocess` takes it,
+            gets the `default` from `clay.yaml`, and the inputs are checked against `clay.yaml` before the
             block starts. Artifact inputs, such
             as rasters, are passed to the block as given, so use local paths;
             `pathlib.Path` values are accepted.

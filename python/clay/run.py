@@ -30,7 +30,7 @@ def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespac
     parser = _ArgumentParser(
         allow_abbrev=False,
         description="Run the block one time with the given inputs.",
-        epilog="Inputs that are not given get the default from clay.yaml.",
+        epilog="An input that is given as \"\", or left out when preprocess() takes it, gets the default from clay.yaml.",
     )
     parser.add_argument("--input", dest="input_json", default=None, metavar="JSON", help="the input list as JSON")
     parser.add_argument(
@@ -70,7 +70,8 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
         → `INPUT_JSON` → `[{}]`. Passing either CLI flag discards both function
         arguments, so a CLI flag can never be outranked by a programmatic one.
 
-    Inputs that are missing get their `default:` from clay.yaml.
+    An input that is given as `""`, or left out when `preprocess()` takes it, gets its
+    `default:` from clay.yaml.
 
     Exits with code 2 and one `error:` line for each problem when the flags or the
     inputs do not match clay.yaml. The block's `setup()` does not run in that case.

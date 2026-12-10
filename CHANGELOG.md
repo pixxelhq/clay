@@ -24,6 +24,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   failure callback and exit code 2. Empty inputs get their `clay.yaml`
   default, and so do inputs that are left out when `preprocess()` takes
   them. `clay.testing.run_block` runs the same checks.
+- An input that is left out now gets its `clay.yaml` default, even when
+  `preprocess()` has its own Python default for it. Put defaults in
+  `clay.yaml`.
+- An input whose run JSON has no `is_artifact` now takes it from `clay.yaml`.
+  Before, it got the datatype default (`true` for `raster`, `vector` and
+  `tabular`), so `is_artifact: false` in `clay.yaml` now turns off the
+  download for such an input.
 - The block rejects unknown flags with exit code 2, and `--help` prints its
   usage without running the block: `clay run <image> -- --help`. An
   `entry.py` that reads its own flags passes the rest with

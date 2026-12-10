@@ -44,8 +44,8 @@ out = run_block(MyBlock, inputs={"input1": "a", "input2": 5}, spec="tests/clay-s
 ## Inputs and parameters
 
 - `inputs` gives the value of each input by name. The `format` and `type` of
-  each input come from `clay.yaml`. As in a job, an input that you leave out or
-  give as `""` gets its `default` from `clay.yaml`.
+  each input come from `clay.yaml`. As in a job, an input that you give as `""`,
+  or leave out when `preprocess()` takes it, gets its `default` from `clay.yaml`.
 - `params` gives parameter values by name. They replace the `default` of those
   parameters and are converted to the parameter's `type`, as in a job.
 - The [validation rules](spec.md#validation-rules) of the inputs in `clay.yaml`
