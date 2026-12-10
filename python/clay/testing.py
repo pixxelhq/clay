@@ -12,6 +12,7 @@ import datatypes
 import yaml
 
 from clay.core import BlockWrapper
+from clay.inputs import accepted_inputs, required_inputs, resolve_inputs
 
 SPEC_FILE_NAME = "clay.yaml"
 
@@ -44,8 +45,9 @@ def run_block(
         block_cls: The block class, a subclass of `BlockWrapper`.
         inputs: Input values by input name, for example `{"text": "hello"}`. The
             format and type of each input come from `clay.yaml`. As in a job, an
-            input given as `""` gets the `default` from `clay.yaml`, and an input
-            that is not given is not passed to `preprocess`. Artifact inputs, such
+            input that is given as `""`, or left out when `preprocess` takes it,
+            gets the `default` from `clay.yaml`, and the inputs are checked against `clay.yaml` before the
+            block starts. Artifact inputs, such
             as rasters, are passed to the block as given, so use local paths;
             `pathlib.Path` values are accepted.
         params: Parameter values by name. They replace the `default` of those
@@ -65,14 +67,16 @@ def run_block(
         RuntimeError: `run_block` was called while an event loop is running, for
             example from an `async def` test.
         FileNotFoundError: No `spec` was given and no `clay.yaml` was found.
-        ValueError: `inputs` or `params` name something that `clay.yaml` does
-            not declare, an input in `clay.yaml` has no `format`, or the block
-            returns an output that `clay.yaml` does not declare.
+        ValueError: `params` name something that `clay.yaml` does not declare,
+            the block returns an output that `clay.yaml` does not declare, or the
+            inputs do not match `clay.yaml` (`clay.inputs.InputError`, a `ValueError`
+            with all problems: an unknown or missing input, a value of the wrong
+            type, or an input without a `format`).
     """
     _check_no_running_loop()
     block_spec = _load_spec(block_cls, spec)
     _override_param_defaults(block_spec, params or {})
-    block_inputs = _build_inputs(block_spec, inputs or {})
+    block_inputs = _build_inputs(block_cls, block_spec, inputs or {})
 
     with mock.patch.dict(os.environ):
         block = block_cls(config=block_spec)
@@ -164,27 +168,21 @@ def _override_param_defaults(spec: Dict[str, Any], params: Mapping[str, Any]) ->
         declared[name]["default"] = value
 
 
-def _build_inputs(spec: Dict[str, Any], inputs: Mapping[str, Any]) -> Dict[str, datatypes.DataWrapper]:
+def _build_inputs(
+    block_cls: Type[BlockWrapper], spec: Dict[str, Any], inputs: Mapping[str, Any]
+) -> Dict[str, datatypes.DataWrapper]:
     declared = _declared(spec, "inputs")
-    _check_names(inputs, declared, "input")
+    given = {
+        name: {"value": os.fspath(value) if isinstance(value, os.PathLike) else value} for name, value in inputs.items()
+    }
 
     built: Dict[str, datatypes.DataWrapper] = {}
-    for name, value in inputs.items():
-        declaration = declared[name]
-        if "format" not in declaration:
-            raise ValueError(f"{SPEC_FILE_NAME}: input {name!r} has no format")
-        if isinstance(value, os.PathLike):
-            value = os.fspath(value)
-        if isinstance(value, str) and value == "":
-            value = declaration.get("default", "")
-
-        fields = {"name": name, "format": declaration["format"], "type": declaration.get("type", ""), "value": value}
-        if "is_artifact" in declaration:
-            fields["is_artifact"] = declaration["is_artifact"]
+    required = required_inputs(block_cls.preprocess, declared)
+    for fields in resolve_inputs(given, declared, required, accepted_inputs(block_cls.preprocess)):
         typed_input: datatypes.DataWrapper = datatypes.FromDict(fields, wrap=True)  # type: ignore[assignment]
         if typed_input.get_format() == datatypes.FormatTypes.RASTER.value:
-            typed_input.set_field("stac_url", declaration.get("default", ""))
-        built[name] = typed_input
+            typed_input.set_field("stac_url", str(declared[fields["name"]].get("default", "")))
+        built[fields["name"]] = typed_input
     return built
 
 

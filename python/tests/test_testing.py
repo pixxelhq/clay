@@ -49,9 +49,23 @@ def test_uses_clay_yaml_defaults_and_returns_plain_values() -> None:
     assert run_block(Scaler, inputs={"amount": 2, "label": ""}, spec=SPEC) == {"scaled": 10.0, "label": "none-fast"}
 
 
-def test_input_left_out_is_not_passed_as_in_a_job() -> None:
-    with pytest.raises(TypeError, match="label"):
-        run_block(Scaler, inputs={"amount": 2}, spec=SPEC)
+def test_input_left_out_gets_the_clay_yaml_default_as_in_a_job() -> None:
+    assert run_block(Scaler, inputs={"amount": 2}, spec=SPEC) == {"scaled": 10.0, "label": "none-fast"}
+
+
+def test_inputs_that_do_not_match_clay_yaml_are_reported_together() -> None:
+    with pytest.raises(ValueError, match=r'missing required input "amount"') as raised:
+        run_block(Scaler, inputs={"label": "x", "amout": "abc"}, spec=SPEC)
+
+    assert raised.value.errors == [
+        'unknown input "amout" (declared: label, amount)',
+        'missing required input "amount"',
+    ]
+
+
+def test_input_of_the_wrong_type_is_an_error() -> None:
+    with pytest.raises(ValueError, match=r'input "amount" must be a number, got "abc"'):
+        run_block(Scaler, inputs={"amount": "abc"}, spec=SPEC)
 
 
 def test_path_input_is_passed_as_text(tmp_path) -> None:
@@ -113,7 +127,7 @@ def test_reads_clay_yaml_above_the_block_file(tmp_path, monkeypatch: pytest.Monk
 
 
 def test_names_not_in_clay_yaml_are_errors() -> None:
-    with pytest.raises(ValueError, match=r"declares no input 'amout'; declared: label, amount"):
+    with pytest.raises(ValueError, match=r'unknown input "amout" \(declared: label, amount\)'):
         run_block(Scaler, inputs={"amout": 2}, spec=SPEC)
     with pytest.raises(ValueError, match=r"declares no parameter 'wieght'; declared: weight"):
         run_block(Scaler, inputs={"amount": 2, "label": "x"}, params={"wieght": 3}, spec=SPEC)
