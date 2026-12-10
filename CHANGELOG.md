@@ -60,7 +60,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   with numbers as JSON numbers, so `clay run ... | jq -r .label` works. Logs,
   and anything the block prints while it runs, go to stderr.
   `clay run --output-dir ./out` copies the output files and writes
-  `outputs.json`. In a project made before this release, `entry.py`
+  `outputs.json`. Both need an image built with this release; with an older
+  image, `--output-dir` fails and says to rebuild it with `clay build`.
+  In a project made before this release, `entry.py`
   prints `Using configuration located at: ...` on stdout before the block
   starts; add `file=sys.stderr` to that `print` to keep stdout to the JSON.
 

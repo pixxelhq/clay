@@ -5,7 +5,7 @@ import copy
 import inspect
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Type, Union
+from typing import Any, Dict, Mapping, Optional, Type, Union
 from unittest import mock
 
 import datatypes
@@ -13,6 +13,7 @@ import yaml
 
 from clay.core import BlockWrapper
 from clay.inputs import accepted_inputs, required_inputs, resolve_inputs
+from clay.outputs import plain_outputs
 
 SPEC_FILE_NAME = "clay.yaml"
 
@@ -87,7 +88,7 @@ def run_block(
         finally:
             loop.close()
 
-    return _plain_outputs(block_spec, ctx._outputs_buffer)
+    return plain_outputs(ctx._outputs_buffer, _declared(block_spec, "outputs"))
 
 
 def _check_no_running_loop() -> None:
@@ -186,15 +187,3 @@ def _build_inputs(
     return built
 
 
-def _plain_outputs(spec: Dict[str, Any], outputs: List[datatypes.Data]) -> Dict[str, Any]:
-    declared = _declared(spec, "outputs")
-    values: Dict[str, Any] = {}
-    for output in outputs:
-        if output.name not in declared:
-            raise ValueError(
-                f"the block returned output {output.name!r}, which {SPEC_FILE_NAME} does not declare; "
-                f"declared: {', '.join(declared) or 'none'}"
-            )
-        output_type = output.type or declared[output.name].get("type")
-        values[output.name] = datatypes.cast_typed_value(output.value, output_type)
-    return values

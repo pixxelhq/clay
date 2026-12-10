@@ -228,7 +228,7 @@ $ clay run --input text="I love it" | jq -r .label
 positive
 ```
 
-`--output-dir ./out` keeps the container until the run ends, then copies its `/tmp/clay/outputs` folder to `./out`, with one folder for each output, and writes the stdout JSON to `./out/outputs.json`. Nothing is copied when the block fails. The `spec.json` files keep values as text.
+`--output-dir ./out` keeps the container until the run ends, then copies its `/tmp/clay/outputs` folder to `./out`, with one folder for each output, and writes the stdout JSON to `./out/outputs.json`. When `-e OUTPUT_JSON_PATH=...` or `-e REMOTE_OUTPUT_PATH=...` points to another folder in the container, that folder is copied instead. When `REMOTE_OUTPUT_PATH` is a URI such as `s3://...`, the output files are uploaded there and not copied; `outputs.json` has their URIs. Nothing is copied when the block fails. When the last stdout line is not an outputs JSON object, as with an image built with an earlier clay runtime, `clay run` fails and nothing is written; rebuild the image with `clay build`. The `spec.json` files keep values as text.
 
 Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file).
 

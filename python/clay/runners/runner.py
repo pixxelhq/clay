@@ -23,6 +23,7 @@ from clay.inputs import (
     resolve_inputs,
 )
 from clay.logger import ClayLogger
+from clay.outputs import plain_outputs
 from clay.storage.fs import create_provider, process_input_list, process_output_list, process_spec_files
 from clay.utils import get_current_utc_time_iso, yaml_to_namespace
 
@@ -380,16 +381,12 @@ class JobRunner(BaseRunner):
         )
 
     def _plain_outputs(self) -> Dict[str, Any]:
-        """The value of each output by name, with int, float and bool outputs as JSON numbers and booleans."""
-        values: Dict[str, Any] = {}
-        for output in self._inference_output:
-            name = output.get_name()
-            output_type = output.get_field("type") or self._params.expected_outputs.get(name, {}).get("type")
-            try:
-                values[name] = datatypes.cast_typed_value(output.get_value(), output_type)
-            except ValueError:
-                values[name] = output.get_value()
-        return values
+        outputs = [output.DATA for output in self._inference_output]
+        try:
+            return plain_outputs(outputs, self._params.expected_outputs)
+        except ValueError as exc:
+            self._logger.warning("printing the outputs as text: %s", exc)
+            return {output.name: output.value for output in outputs}
 
     def start(self, **kwargs: Any) -> Dict[str, Any]:
         """Run the block one time and return the value of each output by name."""

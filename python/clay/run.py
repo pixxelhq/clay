@@ -1,5 +1,6 @@
 import argparse
 import contextlib
+import ctypes
 import json
 import os
 import sys
@@ -58,7 +59,8 @@ def _stdout_to_stderr() -> Iterator[None]:
         with contextlib.redirect_stdout(sys.stderr):
             yield
     finally:
-        sys.stderr.flush()
+        if os.name == "posix":
+            ctypes.CDLL(None).fflush(None)
         os.dup2(saved_stdout, 1)
         os.close(saved_stdout)
 
