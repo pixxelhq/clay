@@ -202,6 +202,7 @@ clay run [IMAGE] [ARGS...] [flags]
 | `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
 | `--input-uri` | The same as `--input-file`. Give only one of the two | — |
 | `--output-dir` | Copy the block's output folder and an `outputs.json` to this folder | — |
+| `--local` | Run the block in the current Python environment, without Docker | `false` |
 
 The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default` when `preprocess()` takes them. For example, in the project folder:
 
@@ -231,6 +232,18 @@ positive
 `--output-dir ./out` keeps the container until the run ends, then copies its `/tmp/clay/outputs` folder to `./out`, with one folder for each output, and writes the stdout JSON to `./out/outputs.json`. When `-e OUTPUT_JSON_PATH=...` or `-e REMOTE_OUTPUT_PATH=...` points to another folder in the container, that folder is copied instead. When `REMOTE_OUTPUT_PATH` is a URI such as `s3://...`, the output files are uploaded there and not copied; `outputs.json` has their URIs. Nothing is copied when the block fails. When the last stdout line is not an outputs JSON object, as with an image built with an earlier clay runtime, `clay run` fails and nothing is written; rebuild the image with `clay build`. The `spec.json` files keep values as text.
 
 Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file).
+
+#### Run without Docker
+
+`clay run --local` runs the block from the project code, with no build:
+
+```shell
+clay run --local --input text="I love it"
+```
+
+It runs `python entry.py` in the block's package folder with the `python3` (or `python`) on `PATH`, which is how the image runs it. That Python needs the block's requirements and `pixxel-clay`. `--input name=value` needs `pixxel-clay` from this release or later. When the block fails to import a module, the error has a hint with the install command for `requirements.txt` or `conda.yaml`.
+
+`--local` takes the same `--input`, `--input-file`, `--env` and `--output-dir` flags, and no image. Parameters come from `clay.yaml` in the project: edit it to change them, with no build. Local paths in the input flags are passed as absolute paths, and the block sends no callbacks. Outputs go to `/tmp/clay/outputs`, as in the image, or to `--output-dir`. When the last stdout line is not an outputs JSON object, as with an earlier `pixxel-clay` in that Python, `--output-dir` fails; upgrade `pixxel-clay`.
 
 If `gpu: true` is set in `clay.yaml`, the container runs with `--gpus all`. This needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 

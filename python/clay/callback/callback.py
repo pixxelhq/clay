@@ -209,3 +209,10 @@ class CallbackInterface(ABC):
             end_time=end_time,
             status=BlockStates.FAILED
         )
+
+
+class NoCallback(CallbackInterface):
+    """Sends nothing. Used when CALLBACK_ENDPOINT is set to an empty value, as `clay run --local` does."""
+
+    def send(self, *args: Any, **kwargs: Any) -> bool:
+        return True

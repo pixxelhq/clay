@@ -26,6 +26,7 @@ var (
 	inputFile      string
 	inputURI       string
 	outputDir      string
+	runLocally     bool
 )
 
 // TODO: Refactor these commands into separate files with docker directory.
@@ -289,12 +290,13 @@ func printDockerfile(cmd *cobra.Command, args []string) error {
 	return docker.RenderDockerfile(cmd.OutOrStdout(), srcCodeDir, cfg)
 }
 
-func runDockerImageCmd() *cobra.Command {
+func runCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "run [image] [args...]",
-		Short: "Run a block's Docker image locally",
+		Short: "Run a block: its Docker image, or the project code with --local",
 		Long: heredoc.Doc(`
-			Run a block's Docker image locally.
+			Run a block on this machine: its Docker image, or with --local the
+			project code, without Docker.
 
 			[image] is the Docker image to run. Without it, clay run uses
 			<name>:<version> from clay.yaml, the image that clay build makes.
@@ -310,6 +312,10 @@ func runDockerImageCmd() *cobra.Command {
 			The block prints its outputs on stdout as one JSON object by output
 			name; logs go to stderr. --output-dir copies the block's output
 			folder (one folder for each output) and writes outputs.json there.
+
+			--local runs the block without Docker: it runs entry.py in the
+			block's package folder with the python3 on PATH. That Python needs
+			the block's requirements and pixxel-clay. It sends no callbacks.
 		`),
 		Example: heredoc.Doc(`
 			clay run --input text="I love it" --input scale=1
@@ -320,8 +326,9 @@ func runDockerImageCmd() *cobra.Command {
 			clay run --input text="I love it" | jq -r .label
 			clay run --input text="I love it" --output-dir ./out
 			clay run my-block:0.1.0 -- --help
+			clay run --local --input text="I love it"
 		`),
-		RunE: runImage,
+		RunE: runBlock,
 		Args: cobra.ArbitraryArgs,
 	}
 
@@ -331,11 +338,14 @@ func runDockerImageCmd() *cobra.Command {
 	cmd.Flags().StringVar(&inputURI, "input-uri", "", "The same as --input-file")
 	cmd.MarkFlagsMutuallyExclusive("input-file", "input-uri")
 	cmd.Flags().StringVar(&outputDir, "output-dir", "", "Copy the block's output files and an outputs.json to this folder")
+	cmd.Flags().BoolVar(&runLocally, "local", false, "Run the block in the current Python environment, without Docker")
 
 	return cmd
 }
 
-func runImage(cmd *cobra.Command, args []string) error {
+// runBlock runs the project code with --local, and the block's Docker image
+// otherwise.
+func runBlock(cmd *cobra.Command, args []string) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
@@ -346,6 +356,13 @@ func runImage(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	if runLocally {
+		return runLocal(cwd, cfg, args)
+	}
+	return runImage(cfg, args)
+}
+
+func runImage(cfg *config.Config, args []string) error {
 	if err := docker.CheckDaemon(); err != nil {
 		return err
 	}

@@ -65,6 +65,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   In a project made before this release, `entry.py`
   prints `Using configuration located at: ...` on stdout before the block
   starts; add `file=sys.stderr` to that `print` to keep stdout to the JSON.
+- `clay run --local` runs the block without Docker: it runs `entry.py` in the
+  block's package folder with the `python3` on `PATH`, as the image does, and
+  sends no callbacks. It takes the same `--input`, `--input-file`, `--env`
+  and `--output-dir` flags as an image run. Parameters come from `clay.yaml` in the project, so a change there
+  applies to the next run without a build. A module that fails to import
+  gives a hint with the install command.
+- An empty `CALLBACK_ENDPOINT` turns the block's callbacks off. When it is not
+  set, the default is still `http://localhost:3000/callback`.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
