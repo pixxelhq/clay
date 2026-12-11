@@ -63,7 +63,7 @@ func runLocal(projectDir string, cfg *config.Config, positional []string) error 
 	if absOutputDir == "" {
 		return nil
 	}
-	return docker.WriteOutputsJSON(absOutputDir, stdout.Bytes())
+	return docker.WriteOutputsJSON(absOutputDir, stdout.Bytes(), "the Python environment may have an earlier clay runtime; run 'pip install --upgrade pixxel-clay'")
 }
 
 // localCommand is `python3 entry.py <args>` in the block's package folder,

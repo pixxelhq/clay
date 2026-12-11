@@ -365,7 +365,7 @@ func buildDockerRunArgs(image, container string, opts RunOptions, cfg *config.Co
 // saveOutputs writes outputs.json and copies the block's output folders. A
 // block without output files has no folder, so there is nothing to copy.
 func saveOutputs(container string, containerDirs []string, dir string, stdout []byte) error {
-	if err := WriteOutputsJSON(dir, stdout); err != nil {
+	if err := WriteOutputsJSON(dir, stdout, "the image may have an earlier clay runtime; rebuild it with 'clay build'"); err != nil {
 		return err
 	}
 	for _, containerDir := range containerDirs {
@@ -413,9 +413,10 @@ func envValue(env []string, key, fallback string) string {
 }
 
 // WriteOutputsJSON writes dir/outputs.json with the outputs JSON object that
-// the block printed last on stdout.
-func WriteOutputsJSON(dir string, stdout []byte) error {
-	outputsJSON, err := outputsObject(stdout)
+// the block printed last on stdout. The error has the hint when that line is
+// not an outputs JSON object.
+func WriteOutputsJSON(dir string, stdout []byte, hint string) error {
+	outputsJSON, err := outputsObject(stdout, hint)
 	if err != nil {
 		return err
 	}
@@ -433,12 +434,12 @@ func lastLine(stdout []byte) []byte {
 }
 
 // outputsObject is the outputs JSON object from the last stdout line. An
-// image built with an earlier runtime prints log records on stdout instead.
-func outputsObject(stdout []byte) ([]byte, error) {
+// earlier runtime prints log records on stdout instead.
+func outputsObject(stdout []byte, hint string) ([]byte, error) {
 	line := lastLine(stdout)
 	var outputs map[string]json.RawMessage
 	if json.Unmarshal(line, &outputs) != nil || isLogRecord(outputs) {
-		return nil, errors.New("the block printed no outputs JSON on stdout\nhint: the image may have an earlier clay runtime; rebuild it with 'clay build'")
+		return nil, errors.New("the block printed no outputs JSON on stdout\nhint: " + hint)
 	}
 	return line, nil
 }

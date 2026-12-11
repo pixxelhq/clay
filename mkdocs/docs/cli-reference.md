@@ -243,7 +243,7 @@ clay run --local --input text="I love it"
 
 It runs `python entry.py` in the block's package folder with the `python3` (or `python`) on `PATH`, which is how the image runs it. That Python needs the block's requirements and `pixxel-clay`. `--input name=value` needs `pixxel-clay` from this release or later. When the block fails to import a module, the error has a hint with the install command for `requirements.txt` or `conda.yaml`.
 
-`--local` takes the same `--input`, `--input-file`, `--env` and `--output-dir` flags, and no image. Parameters come from `clay.yaml` in the project: edit it to change them, with no build. Local paths in the input flags are passed as absolute paths, and the block sends no callbacks. Outputs go to `/tmp/clay/outputs`, as in the image, or to `--output-dir`.
+`--local` takes the same `--input`, `--input-file`, `--env` and `--output-dir` flags, and no image. Parameters come from `clay.yaml` in the project: edit it to change them, with no build. Local paths in the input flags are passed as absolute paths, and the block sends no callbacks. Outputs go to `/tmp/clay/outputs`, as in the image, or to `--output-dir`. When the last stdout line is not an outputs JSON object, as with an earlier `pixxel-clay` in that Python, `--output-dir` fails; upgrade `pixxel-clay`.
 
 If `gpu: true` is set in `clay.yaml`, the container runs with `--gpus all`. This needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
