@@ -221,7 +221,7 @@ Declare the block's parameters, inputs and outputs in `clay.yaml` at the root of
 ]
 ```
 
-The `value` must be an `s3://` URL or a path to a file inside the container. Other URL schemes, such as `https://`, fail with `No storage provider available for protocol`. `clay run` does not mount local folders into the container, so a path on your machine does not work. Before `preprocess` runs, the runner downloads the file to `<LOCAL_ARTIFACT_DOWNLOAD_PATH>/raster/` (default `/tmp/inputs/raster/`), so `raster.value` is a local path in your block code. See [LOCAL_ARTIFACT_DOWNLOAD_PATH](env-requirements.md#5-local_artifact_download_path).
+The `value` must be an `s3://` URL or a path to a file inside the container. Other URL schemes, such as `https://`, fail with `No storage provider available for protocol`. A path on your machine works with `clay run --input raster=./scene.tif`: `clay run` mounts that file into the container and passes its container path. In a JSON input list, a path on your machine does not work, because `clay run` mounts only the files named in `--input` flags. Before `preprocess` runs, the runner downloads the file to `<LOCAL_ARTIFACT_DOWNLOAD_PATH>/raster/` (default `/tmp/inputs/raster/`), so `raster.value` is a local path in your block code. See [LOCAL_ARTIFACT_DOWNLOAD_PATH](env-requirements.md#5-local_artifact_download_path).
 
 !!! note
     A raster input can also have a `stac_url`: the `http://` or `https://` URL of a [STAC](https://stacspec.org/en) item, or the path to an item JSON file inside the container. The runner downloads only the item's JSON, saves it as `stac.json` next to the downloaded input, and sets `stac_url` to that local path. It does not download the imagery that the item links to, so this block still needs `value`.
@@ -244,7 +244,7 @@ The image is tagged `<name>:<version>` from `clay.yaml`, here `ndvi:v0.0.1`. Use
 
 ## Run the block locally
 
-The input file is on S3, so pass AWS credentials to the container with `-e`. `clay run` passes only the variables given with `-e`; it does not mount `~/.aws` or any other folder. Run it in the project folder:
+The input file is on S3, so pass AWS credentials to the container with `-e`. `clay run` passes only the variables given with `-e`; it does not mount `~/.aws`. Run it in the project folder:
 
 ```bash
 clay run -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... --input "$(cat tests/sample_block_inputs.json)"

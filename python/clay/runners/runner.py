@@ -50,8 +50,10 @@ class RunnerConfig:
             config_path: str = "config.yaml",
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_assignments: Optional[List[str]] = None,
     ) -> None:
         self._execution_id = os.getenv(self._execution_id_env_key, self._execution_id)
+        self._input_assignments: List[str] = input_assignments or []
 
         # Input resolution priority: explicit args > env vars
         if input_uri:
@@ -94,6 +96,9 @@ class RunnerConfig:
     def get_input_json(self) -> List[Dict[str, Any]]:
         self._process_input_json()
         return self._input_json
+
+    def get_input_assignments(self) -> List[str]:
+        return self._input_assignments
 
     def get_local_artifact_download_path(self) -> str:
         return self._get_local_artifact_download_path
@@ -156,8 +161,10 @@ class JobRunner(BaseRunner):
             running_locally: bool = True,
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_assignments: Optional[List[str]] = None,
     ) -> None:
-        self._params = RunnerConfig(config_path=cfg_path, input_json=input_json, input_uri=input_uri)
+        self._params = RunnerConfig(config_path=cfg_path, input_json=input_json, input_uri=input_uri,
+                                    input_assignments=input_assignments)
         self._resolved_inputs: List[Dict[str, Any]] = []
         self._block_name: str = block_name
         self._inputs: Dict[str, datatypes.DataWrapper] = {}
@@ -204,6 +211,7 @@ class JobRunner(BaseRunner):
         declared = self._declared_inputs()
         self._resolved_inputs = resolve_inputs(
             self._params.get_input_json(),
+            self._params.get_input_assignments(),
             declared,
             required_inputs(self._block_class.preprocess, declared),
             accepted_inputs(self._block_class.preprocess),

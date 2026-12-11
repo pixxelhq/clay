@@ -315,11 +315,29 @@ func TestRenderDockerfile_NonRoot(t *testing.T) {
 }
 
 func TestBuildDockerRunArgs_Gpu(t *testing.T) {
-	args := buildDockerRunArgs("demo:test", nil, &config.Config{Gpu: true})
+	args := buildDockerRunArgs("demo:test", RunOptions{}, &config.Config{Gpu: true})
 	assert.Equal(t, []string{"run", "--rm", "--gpus", "all", "demo:test"}, args)
 
-	args = buildDockerRunArgs("demo:test", nil, &config.Config{})
+	args = buildDockerRunArgs("demo:test", RunOptions{}, &config.Config{})
 	assert.Equal(t, []string{"run", "--rm", "demo:test"}, args)
+}
+
+func TestMountOption_QuotesAPathWithAComma(t *testing.T) {
+	m := Mount{Source: "/data/scene,v2.tif", Target: "/clay/host/0/scene,v2.tif"}
+	assert.Equal(t, `type=bind,"source=/data/scene,v2.tif","target=/clay/host/0/scene,v2.tif",readonly`, m.option())
+}
+
+func TestBuildDockerRunArgs_EnvAndReadOnlyMounts(t *testing.T) {
+	args := buildDockerRunArgs("demo:test", RunOptions{
+		Env:    []string{"A=1"},
+		Mounts: []Mount{{Source: "/home/me/in.json", Target: "/clay/host/0/in.json"}},
+	}, &config.Config{})
+
+	assert.Equal(t, []string{
+		"run", "--rm", "-e", "A=1",
+		"--mount", "type=bind,source=/home/me/in.json,target=/clay/host/0/in.json,readonly",
+		"demo:test",
+	}, args)
 }
 
 func shellCommand(script string) *exec.Cmd {

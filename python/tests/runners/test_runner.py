@@ -667,16 +667,16 @@ class TestParseInputArgs(unittest.TestCase):
             self._parse(argv)
         return raised.exception.code, stderr.getvalue()
 
-    def test_parses_both_flags(self):
-        args = self._parse(["--input", FLAT_SPEC, "--input-uri", "s3://b/i.json"])
+    def test_parses_every_input_flag(self):
+        args = self._parse(["--input", "a=1", "--input", "b=2", "--input-uri", "s3://b/i.json"])
 
-        self.assertEqual(args.input_json, FLAT_SPEC)
+        self.assertEqual(args.inputs, ["a=1", "b=2"])
         self.assertEqual(args.input_uri, "s3://b/i.json")
 
-    def test_absent_flags_are_none(self):
+    def test_absent_flags_are_empty(self):
         args = self._parse([])
 
-        self.assertIsNone(args.input_json)
+        self.assertEqual(args.inputs, [])
         self.assertIsNone(args.input_uri)
 
     def test_an_unknown_flag_exits_with_code_2(self):
@@ -772,6 +772,20 @@ class TestRunFlagPrecedence(unittest.TestCase):
         kwargs = self._run_kwargs(["--threshold", "0.5", "--input", FLAT_SPEC], argv=rest)
 
         self.assertEqual(kwargs["input_json"], FLAT_SPEC)
+
+    def test_name_value_flags_apply_on_top_of_the_programmatic_input(self):
+        kwargs = self._run_kwargs(["--input", "index=TVI"], input_json=OTHER_SPEC, input_uri="s3://b/i.json")
+
+        self.assertEqual(kwargs["input_json"], OTHER_SPEC)
+        self.assertEqual(kwargs["input_uri"], "s3://b/i.json")
+        self.assertEqual(kwargs["input_assignments"], ["index=TVI"])
+
+    def test_an_input_json_object_or_an_empty_input_overrides_the_programmatic_input(self):
+        for flag in ('{"index": "TVI"}', ""):
+            kwargs = self._run_kwargs(["--input", flag], input_json=OTHER_SPEC, input_uri="s3://b/i.json")
+
+            self.assertEqual(kwargs["input_json"], flag or None)
+            self.assertIsNone(kwargs["input_uri"])
 
     def test_programmatic_args_are_used_when_no_flags_are_passed(self):
         kwargs = self._run_kwargs([], input_json=OTHER_SPEC)
