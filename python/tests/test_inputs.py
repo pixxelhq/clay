@@ -311,6 +311,47 @@ def test_flags_override_the_input_file(run, tmp_path) -> None:
     assert run("--input-file", str(path), "--input", "scale=1")[3]["value"] == "3"
 
 
+@pytest.mark.parametrize("document", ['[{"name": "text", "value": "abcdefgh"}]', '{"text": "abcdefgh"}'])
+def test_the_input_file_takes_precedence_over_input_json(run, tmp_path, document) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    for flag in ("--input-file", "--input-uri"):
+        code, _, _, outputs = run(flag, str(path), "--input", document)
+
+        assert code == 0
+        assert outputs["value"] == "9"
+
+
+def test_input_file_and_input_uri_cannot_be_combined(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc"}')
+
+    code, stderr, _, outputs = run("--input-file", str(path), "--input-uri", str(path))
+
+    assert code == 2
+    assert outputs is None
+    assert stderr == "error: --input-file and --input-uri cannot be combined\n"
+
+
+def test_an_input_file_uri_that_cannot_be_read_is_a_one_line_error(run) -> None:
+    code, stderr, _, _ = run("--input-file", "https://example.com/in.json")
+
+    assert code == 2
+    assert stderr == (
+        "error: cannot read input file https://example.com/in.json: "
+        "No storage provider available for protocol: https\n"
+    )
+
+    with mock_aws(), mock.patch.dict(os.environ, {"AWS_DEFAULT_REGION": "us-east-1"}):
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="inputs")
+        code, stderr, _, _ = run("--input-uri", "s3://inputs/missing.json")
+
+    assert code == 2
+    assert stderr.startswith("error: cannot read input file s3://inputs/missing.json: ")
+    assert "Traceback" not in stderr
+
+
 def test_the_old_json_list_still_runs(run) -> None:
     code, _, _, outputs = run(
         "--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}])

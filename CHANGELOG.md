@@ -26,8 +26,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   value. Input JSON, a list or an object, still works.
 - `clay run --input-file` reads inputs from a local path, a URI such as
   `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
-  object with one key for each input. `--input` flags override it.
-  `--input-uri`, `INPUT_JSON` and `INPUT_JSON_URI` work as before.
+  object with one key for each input. `--input name=value` flags override
+  it, and it takes precedence over input JSON given with `--input`.
+  `--input-uri` is another name for `--input-file`, so the two cannot be
+  combined. `INPUT_JSON` and `INPUT_JSON_URI` work as before. A file that
+  cannot be read, locally or at a URI, gives a one-line error and exit
+  code 2.
 - `clay run` mounts local files named in `--input` and `--input-file`
   read-only into the container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An

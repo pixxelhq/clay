@@ -322,6 +322,7 @@ func runDockerImageCmd() *cobra.Command {
 	cmd.Flags().StringArrayVar(&inputs, "input", []string{}, "Set an input: name=value, name.field=value or name=@file.json; can be repeated. Input JSON, a list or an object, is also accepted")
 	cmd.Flags().StringVar(&inputFile, "input-file", "", "Read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin")
 	cmd.Flags().StringVar(&inputURI, "input-uri", "", "The same as --input-file")
+	cmd.MarkFlagsMutuallyExclusive("input-file", "input-uri")
 
 	return cmd
 }
@@ -346,6 +347,9 @@ func runImage(cmd *cobra.Command, args []string) error {
 	blockInputs, err := newRunInputs(inputs, inputFile, inputURI)
 	if err != nil {
 		return err
+	}
+	if blockInputs.stdin && isTerminal(os.Stdin) {
+		fmt.Fprintln(os.Stderr, "reading inputs from stdin; end with Ctrl-D (Ctrl-Z, then Enter, on Windows)")
 	}
 	var containerArgs []string
 	if len(args) > 1 {

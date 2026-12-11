@@ -102,6 +102,8 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
 
     cli_args = _parse_input_args(argv)
     try:
+        if cli_args.input_file and cli_args.input_uri:
+            raise InputError(["--input-file and --input-uri cannot be combined"])
         document, assignments = _split_inputs(cli_args.inputs)
         input_file = None
         replaces_document = (

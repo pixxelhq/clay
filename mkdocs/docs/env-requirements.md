@@ -30,7 +30,7 @@ These variables configure how the Clay runtime inside the block container reads 
 | `--input name=@file.json` | the input, read from a JSON file: an object with a `value` key is the whole input object; any other JSON, such as GeoJSON, is the value |
 | `--input '<json>'` | the input JSON inline: the input list, or an object with one key for each input. It cannot be combined with other `--input` flags |
 | `--input-file <path\|uri\|->` | a JSON file: a local path, an `s3://` URI Clay downloads, or `-` for stdin. Other URI schemes are not supported |
-| `--input-uri <uri>` | the same as `--input-file` |
+| `--input-uri <uri>` | the same as `--input-file`. The two cannot be combined |
 
 For an input whose `type` in `clay.yaml` is `int`, `float`, `bool` or `boolean`, the value of
 `name=value` is read as JSON when it parses, and as text otherwise. Other inputs keep the text as
@@ -48,7 +48,9 @@ as `properties`; an object without a `value` key, such as inline GeoJSON, is the
 {"input1": {"value": "s3://…", "properties": {"bands": ["B4"]}}, "input2": 5}
 ```
 
-`--input name=value` flags are applied on top of the file. Inputs given as `""` get the `default`
+`--input name=value` flags are applied on top of the file. The file takes precedence over input
+JSON given with `--input`, which is then not used. A file that cannot be read, locally or at a
+URI, stops the block with `error: cannot read input file …` and exit code 2. Inputs given as `""` get the `default`
 from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes them as an argument
 (or takes `**kwargs`). In an input list, the `format` and `type` given are
 kept; missing ones come from `clay.yaml`.

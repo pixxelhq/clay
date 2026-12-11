@@ -200,7 +200,7 @@ clay run [IMAGE] [ARGS...] [flags]
 | `-e, --env` | Set environment variables (`KEY=VALUE` format) | — |
 | `--input` | Set an input: `name=value`, `name.field=value` or `name=@file.json`. Can be repeated. Input JSON, a list or an object, is also accepted | — |
 | `--input-file` | Read inputs from a JSON file: a local path, a URI such as `s3://bucket/in.json`, or `-` for stdin | — |
-| `--input-uri` | The same as `--input-file` | — |
+| `--input-uri` | The same as `--input-file`. Give only one of the two | — |
 
 The input flags are passed to the block, which checks the inputs against `clay.yaml` before it starts. Inputs that are left out get their `default` when `preprocess()` takes them. For example, in the project folder:
 
@@ -216,7 +216,7 @@ Local files are mounted read-only into the container under `/clay/host/`, and th
 - `--input name=value`, when `value` is an existing file or folder and contains a `/` or `\` or has an extension, such as `./scene.tif`. A plain word such as `positive` is passed as text;
 - `--input-file` with a local file.
 
-`--input-file -` connects your stdin to the container. URIs such as `s3://` are passed unchanged. A value that starts with `@` is always read as a file; to pass text that starts with `@`, use the input JSON: `--input '{"handle": "@pixxel"}'`.
+`--input-file` takes precedence over input JSON given with `--input`; `--input name=value` flags are applied on top of the file. `--input-file -` connects your stdin to the container; from a terminal, end the input with Ctrl-D. URIs such as `s3://` are passed unchanged. A value that starts with `@` is always read as a file; to pass text that starts with `@`, use the input JSON: `--input '{"handle": "@pixxel"}'`.
 
 Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file).
 

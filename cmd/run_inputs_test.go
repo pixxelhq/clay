@@ -101,3 +101,23 @@ func TestNewRunInputs_StdinAndRemoteInputFiles(t *testing.T) {
 	assert.False(t, remote.stdin)
 	assert.Empty(t, remote.mounts)
 }
+
+func TestRunCmd_InputFileAndInputURICannotBeCombined(t *testing.T) {
+	t.Cleanup(func() { inputFile, inputURI = "", "" })
+	cmd := runDockerImageCmd()
+	cmd.SetArgs([]string{"--input-file", "a.json", "--input-uri", "b.json"})
+	cmd.SilenceUsage, cmd.SilenceErrors = true, true
+
+	err := cmd.Execute()
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "[input-file input-uri] were all set")
+}
+
+func TestIsTerminal_IsFalseForAPipe(t *testing.T) {
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+
+	assert.False(t, isTerminal(r))
+}

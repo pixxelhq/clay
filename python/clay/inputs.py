@@ -25,7 +25,10 @@ def read_input_file(source: str, download: Callable[[str], str]) -> str:
     if source == "-":
         return sys.stdin.read()
     if "://" in source:
-        return download(source)
+        try:
+            return download(source)
+        except Exception as e:
+            raise InputError([f"cannot read input file {source}: {e}"]) from None
     try:
         with open(source) as f:
             return f.read()
