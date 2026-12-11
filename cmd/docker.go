@@ -25,6 +25,7 @@ var (
 	inputs         []string
 	inputFile      string
 	inputURI       string
+	outputDir      string
 )
 
 // TODO: Refactor these commands into separate files with docker directory.
@@ -305,6 +306,10 @@ func runDockerImageCmd() *cobra.Command {
 			Inputs are checked against the image's clay.yaml before the block
 			starts, and inputs that are left out get their default. Local files
 			in --input and --input-file are mounted read-only into the container.
+
+			The block prints its outputs on stdout as one JSON object by output
+			name; logs go to stderr. --output-dir copies the block's output
+			folder (one folder for each output) and writes outputs.json there.
 		`),
 		Example: heredoc.Doc(`
 			clay run --input text="I love it" --input scale=1
@@ -312,6 +317,8 @@ func runDockerImageCmd() *cobra.Command {
 			clay run --input input1=@input1.json
 			clay run --input-file inputs.json
 			echo '{"text": "I love it"}' | clay run --input-file -
+			clay run --input text="I love it" | jq -r .label
+			clay run --input text="I love it" --output-dir ./out
 			clay run my-block:0.1.0 -- --help
 		`),
 		RunE: runImage,
@@ -323,6 +330,7 @@ func runDockerImageCmd() *cobra.Command {
 	cmd.Flags().StringVar(&inputFile, "input-file", "", "Read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin")
 	cmd.Flags().StringVar(&inputURI, "input-uri", "", "The same as --input-file")
 	cmd.MarkFlagsMutuallyExclusive("input-file", "input-uri")
+	cmd.Flags().StringVar(&outputDir, "output-dir", "", "Copy the block's output files and an outputs.json to this folder")
 
 	return cmd
 }
@@ -357,7 +365,7 @@ func runImage(cmd *cobra.Command, args []string) error {
 	}
 	containerArgs = append(containerArgs, blockInputs.args...)
 
-	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts, Stdin: blockInputs.stdin}
+	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts, Stdin: blockInputs.stdin, OutputDir: outputDir}
 	return docker.Run(image, containerArgs, opts, cfg)
 }
 

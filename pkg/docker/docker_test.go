@@ -315,10 +315,10 @@ func TestRenderDockerfile_NonRoot(t *testing.T) {
 }
 
 func TestBuildDockerRunArgs_Gpu(t *testing.T) {
-	args := buildDockerRunArgs("demo:test", RunOptions{}, &config.Config{Gpu: true})
+	args := buildDockerRunArgs("demo:test", "", RunOptions{}, &config.Config{Gpu: true})
 	assert.Equal(t, []string{"run", "--rm", "--gpus", "all", "demo:test"}, args)
 
-	args = buildDockerRunArgs("demo:test", RunOptions{}, &config.Config{})
+	args = buildDockerRunArgs("demo:test", "", RunOptions{}, &config.Config{})
 	assert.Equal(t, []string{"run", "--rm", "demo:test"}, args)
 }
 
@@ -327,8 +327,13 @@ func TestMountOption_QuotesAPathWithAComma(t *testing.T) {
 	assert.Equal(t, `type=bind,"source=/data/scene,v2.tif","target=/clay/host/0/scene,v2.tif",readonly`, m.option())
 }
 
+func TestBuildDockerRunArgs_NamedContainerIsKeptForCopyingOutputs(t *testing.T) {
+	args := buildDockerRunArgs("demo:test", "clay-run-1", RunOptions{OutputDir: "out"}, &config.Config{})
+	assert.Equal(t, []string{"run", "--name", "clay-run-1", "demo:test"}, args)
+}
+
 func TestBuildDockerRunArgs_StdinEnvAndReadOnlyMounts(t *testing.T) {
-	args := buildDockerRunArgs("demo:test", RunOptions{
+	args := buildDockerRunArgs("demo:test", "", RunOptions{
 		Env:    []string{"A=1"},
 		Mounts: []Mount{{Source: "/home/me/in.json", Target: "/clay/host/0/in.json"}},
 		Stdin:  true,
@@ -406,4 +411,66 @@ func TestCommandError_KeepsExitCode(t *testing.T) {
 	require.True(t, errors.As(err, &exitErr))
 	assert.Equal(t, 3, exitErr.ExitCode())
 	assert.Equal(t, "docker build failed (exit 3)", err.Error())
+}
+
+func TestLastLine_IsTheOutputsWithoutEarlierPrints(t *testing.T) {
+	assert.Equal(t, "{\"output1\": 25}\n", string(lastLine([]byte("Using configuration located at: /clay.yaml\n{\"output1\": 25}\n"))))
+	assert.Equal(t, "{}\n", string(lastLine([]byte("{}"))))
+}
+
+func TestSaveOutputs_WritesOutputsJSONWhenTheBlockHasNoOutputFolder(t *testing.T) {
+	fakeDocker(t, "Error response from daemon: Could not find the file /tmp/clay/outputs in container clay-run-1", 1)
+	dir := filepath.Join(t.TempDir(), "out")
+
+	require.NoError(t, saveOutputs("clay-run-1", []string{ContainerOutputDir}, dir, []byte("{}\n")))
+
+	written, err := os.ReadFile(filepath.Join(dir, "outputs.json"))
+	require.NoError(t, err)
+	assert.Equal(t, "{}\n", string(written))
+}
+
+func TestSaveOutputs_FailsWithoutAnOutputsObject(t *testing.T) {
+	earlierRuntimeLog := `{"level": "INFO", "timestamp": "2026-12-01T10:00:00", "logger": "clay", "loc": "runner.py:start:90", "message": "done"}`
+	for name, stdout := range map[string]string{
+		"empty":                "",
+		"not JSON":             "from C printf\n",
+		"earlier runtime logs": earlierRuntimeLog + "\n" + earlierRuntimeLog + "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "out")
+
+			err := saveOutputs("clay-run-1", []string{ContainerOutputDir}, dir, []byte(stdout))
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "rebuild it with 'clay build'")
+			assert.NoFileExists(t, filepath.Join(dir, "outputs.json"))
+		})
+	}
+}
+
+func TestContainerOutputDirs_FollowTheOutputPathEnvVars(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env  []string
+		want []string
+	}{
+		"default":                 {nil, []string{"/tmp/clay/outputs"}},
+		"files in another folder": {[]string{"REMOTE_OUTPUT_PATH=/data/out"}, []string{"/tmp/clay/outputs", "/data/out"}},
+		"both in another folder":  {[]string{"OUTPUT_JSON_PATH=/data/out", "REMOTE_OUTPUT_PATH=/data/out"}, []string{"/data/out"}},
+		"files uploaded to a URI": {[]string{"REMOTE_OUTPUT_PATH=s3://bucket/out"}, []string{"/tmp/clay/outputs"}},
+		"last flag wins":          {[]string{"REMOTE_OUTPUT_PATH=/a", "REMOTE_OUTPUT_PATH=/b"}, []string{"/tmp/clay/outputs", "/b"}},
+		"no value":                {[]string{"REMOTE_OUTPUT_PATH", "OUTPUT_JSON_PATH="}, []string{"/tmp/clay/outputs"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, containerOutputDirs(tc.env))
+		})
+	}
+}
+
+func TestSaveOutputs_ReportsOtherCopyErrors(t *testing.T) {
+	fakeDocker(t, "Error response from daemon: No such container: clay-run-1", 1)
+
+	err := saveOutputs("clay-run-1", []string{ContainerOutputDir}, t.TempDir(), []byte("{}"))
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "No such container")
 }

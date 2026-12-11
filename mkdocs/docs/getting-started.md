@@ -273,7 +273,7 @@ Build and test the block locally.
 
     Or set each input with `--input name=value`, for example `clay run --input input1=starting-point --input input2=5`. Run it in the project folder: `clay run` reads `clay.yaml`. Without an image name, it runs `<name>:<version>` from `clay.yaml`, the image that `clay build` made.
 
-    The block prints `Using configuration located at: /clay.yaml`, then one JSON log line per event. The log level is `DEBUG`, so the lines include:
+    The block prints `Using configuration located at: /clay.yaml` and one JSON log line per event on stderr. The log level is `DEBUG`, so the lines include:
 
     * the runner's own steps, such as `initializing block constructor` and `parsing inputs`;
     * one `WARNING` line, `Using existing logger without re-initialising.`, when the block is created. It is expected; see [Logging](logging.md#where-logs-go);
@@ -291,6 +291,8 @@ Build and test the block locally.
     {"level": "ERROR", "timestamp": "2026-11-24T07:48:23.687763Z", "logger": "MyBlock", "loc": "http_callback.py:_log:69", "message": "Error sending callback: HTTPConnectionPool(host='localhost', port=3000): Max retries exceeded with url: /callback (...)"}
     {"level": "INFO", "timestamp": "2026-11-24T07:48:23.690299Z", "logger": "MyBlock", "loc": "runner.py:_create_output_json_files:293", "message": "Created output spec file: /tmp/clay/outputs/output1/spec.json"}
     ```
+
+    On stdout, the block prints only its outputs, as one JSON object: `{"output1": 25}`. Add `--output-dir ./out` to copy the output files to `./out`.
 
     > **Note:** `Error sending callback` lines for `localhost:3000` are expected when running locally. The callback is only used when an orchestrator runs the block; see [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint).
 
