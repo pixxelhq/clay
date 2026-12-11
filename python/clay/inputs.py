@@ -2,6 +2,7 @@
 
 import inspect
 import json
+import sys
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set
 
 import datatypes
@@ -17,6 +18,22 @@ class InputError(ValueError):
     def __init__(self, errors: Sequence[str]) -> None:
         super().__init__("; ".join(errors))
         self.errors = list(errors)
+
+
+def read_input_file(source: str, download: Callable[[str], str]) -> str:
+    """Return the text of an input file: a local path, `-` for stdin, or a URI such as `s3://`."""
+    if source == "-":
+        return sys.stdin.read()
+    if "://" in source:
+        try:
+            return download(source)
+        except Exception as e:
+            raise InputError([f"cannot read input file {source}: {e}"]) from None
+    try:
+        with open(source) as f:
+            return f.read()
+    except OSError as e:
+        raise InputError([f"cannot read input file {source}: {e.strerror}"]) from None
 
 
 def parse_input_document(text: str) -> Any:

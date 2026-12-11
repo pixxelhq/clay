@@ -290,6 +290,8 @@ func (m Mount) option() string {
 type RunOptions struct {
 	Env    []string
 	Mounts []Mount
+	// Stdin connects the terminal's stdin to the container.
+	Stdin bool
 }
 
 func Run(image string, args []string, opts RunOptions, cfg *config.Config) error {
@@ -304,11 +306,17 @@ func Run(image string, args []string, opts RunOptions, cfg *config.Config) error
 
 	runArgs := buildDockerRunArgs(image, opts, cfg)
 	runCmd := exec.Command("docker", append(runArgs, args...)...)
+	if opts.Stdin {
+		runCmd.Stdin = os.Stdin
+	}
 	return runDocker(runCmd, "docker run")
 }
 
 func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []string {
 	args := []string{"run", "--rm"}
+	if opts.Stdin {
+		args = append(args, "-i")
+	}
 	if cfg.Gpu {
 		args = append(args, "--gpus", "all")
 	}

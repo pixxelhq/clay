@@ -51,7 +51,7 @@ out = run_block(MyBlock, inputs={"input1": "a", "input2": 5}, spec="tests/clay-s
 - The [validation rules](spec.md#validation-rules) of the inputs in `clay.yaml`
   apply, as in a job.
 - The inputs are checked as in a job (see
-  [Passing input](env-requirements.md#2-passing-input-input-and-input-uri)):
+  [Passing input](env-requirements.md#2-passing-input-input-and-input-file)):
   an unknown or missing input, a value of the wrong type, or an input without a
   `format` raises `clay.inputs.InputError`, a `ValueError` that lists all
   problems.
