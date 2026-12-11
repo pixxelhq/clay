@@ -45,6 +45,15 @@ def test_the_spec_type_decides_how_a_value_is_read() -> None:
     assert inputs["text"]["value"] == "[1]"
 
 
+def test_name_dot_value_is_read_as_name_is() -> None:
+    declared = {**DECLARED, "id": {"name": "id", "format": "string", "type": "str"}}
+
+    inputs = _by_name(resolve_inputs(None, ["id.value=123", "scale.value=7"], declared))
+
+    assert inputs["id"]["value"] == "123"
+    assert inputs["scale"]["value"] == 7
+
+
 def test_dotted_paths_set_nested_fields() -> None:
     inputs = _by_name(
         resolve_inputs(
@@ -296,6 +305,23 @@ def test_no_input_at_all_is_a_missing_input_error(run) -> None:
 
     assert code == 2
     assert 'error: missing required input "text"' in stderr
+
+
+@pytest.mark.parametrize("document", [{"text": "ab"}, {"text": "a=b"}])
+def test_an_input_json_object_runs(run, document) -> None:
+    code, stderr, _, outputs = run("--input", json.dumps(document))
+
+    assert (code, stderr) == (0, "")
+    assert outputs["value"] == str(len(document["text"]) * 2)
+
+
+def test_an_empty_input_reads_as_no_input(run, monkeypatch) -> None:
+    monkeypatch.setenv("INPUT_JSON", json.dumps({"text": "ab"}))
+
+    code, stderr, _, outputs = run("--input", "", "--input", "scale=3")
+
+    assert (code, stderr) == (0, "")
+    assert outputs["value"] == "6"
 
 
 def test_the_old_json_list_cannot_be_mixed_with_name_value_flags(run) -> None:

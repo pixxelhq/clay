@@ -23,7 +23,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
   and `name=@input1.json` reads the input from a file: an object with a
   `value` key is the whole input, and any other JSON, such as GeoJSON, is its
-  value. The JSON list of inputs still works.
+  value. Input JSON, a list or an object, still works.
 - `clay run` mounts local files named in `--input` read-only into the
   container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
@@ -45,7 +45,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
   `argv=[]`.
 - `--input name=value` needs an image built with this release. An image with
-  an older `pixxel-clay` reads only the JSON list in `--input` and
+  an older `pixxel-clay` reads only input JSON in `--input` and
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes

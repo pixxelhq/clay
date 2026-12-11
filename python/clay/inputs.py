@@ -110,7 +110,7 @@ def _assign(
         if not keys and _is_input_object(value):
             given[name] = {**value, "name": name}
             return
-    elif keys or _expects_json(declared.get(name)):
+    elif (keys and keys != ["value"]) or _expects_json(declared.get(name)):
         value = _json_or_text(raw)
     else:
         value = raw

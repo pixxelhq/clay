@@ -30,7 +30,7 @@ func TestNewRunInputs_PassesValuesThatAreNotLocalFiles(t *testing.T) {
 
 	r, err := newRunInputs([]string{
 		"text=I love it", "label=positive", "image=s3://bucket/scene.tif", "id=1.5",
-		`image.properties.bands=["B4"]`, "missing=@nowhere.json", legacy,
+		`image.properties.bands=["B4"]`, "missing=@nowhere.json", legacy, "",
 	}, "s3://bucket/in.json")
 
 	require.NoError(t, err)
@@ -56,4 +56,22 @@ func TestNewRunInputs_MountsLocalFilesReadOnly(t *testing.T) {
 		{Source: filepath.Join(dir, "scene.tif"), Target: "/clay/host/0/scene.tif"},
 		{Source: filepath.Join(dir, "image.json"), Target: "/clay/host/1/image.json"},
 	}, r.mounts)
+}
+
+func TestNewRunInputs_PassesAnInputJSONObjectUnchanged(t *testing.T) {
+	inTempDir(t, "scene.tif")
+	object := `{"text":"a=b","image":"./scene.tif"}`
+
+	r, err := newRunInputs([]string{object}, "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"--input", object}, r.args)
+	assert.Empty(t, r.mounts)
+}
+
+func TestNewRunInputs_SkipsAnEmptyInput(t *testing.T) {
+	r, err := newRunInputs([]string{""}, "")
+
+	require.NoError(t, err)
+	assert.Empty(t, r.args)
 }

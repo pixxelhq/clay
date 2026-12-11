@@ -773,6 +773,20 @@ class TestRunFlagPrecedence(unittest.TestCase):
 
         self.assertEqual(kwargs["input_json"], FLAT_SPEC)
 
+    def test_name_value_flags_apply_on_top_of_the_programmatic_input(self):
+        kwargs = self._run_kwargs(["--input", "index=TVI"], input_json=OTHER_SPEC, input_uri="s3://b/i.json")
+
+        self.assertEqual(kwargs["input_json"], OTHER_SPEC)
+        self.assertEqual(kwargs["input_uri"], "s3://b/i.json")
+        self.assertEqual(kwargs["input_assignments"], ["index=TVI"])
+
+    def test_an_input_json_object_or_an_empty_input_overrides_the_programmatic_input(self):
+        for flag in ('{"index": "TVI"}', ""):
+            kwargs = self._run_kwargs(["--input", flag], input_json=OTHER_SPEC, input_uri="s3://b/i.json")
+
+            self.assertEqual(kwargs["input_json"], flag or None)
+            self.assertIsNone(kwargs["input_uri"])
+
     def test_programmatic_args_are_used_when_no_flags_are_passed(self):
         kwargs = self._run_kwargs([], input_json=OTHER_SPEC)
 

@@ -35,7 +35,7 @@ def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespac
     parser.add_argument(
         "--input", dest="inputs", action="append", default=[], metavar="NAME=VALUE",
         help="set an input: name=value, name.field=value or name=@file.json; can be repeated. "
-             "A JSON list of inputs is also accepted",
+             "Input JSON, a list or an object, is also accepted",
     )
     parser.add_argument(
         "--input-uri", dest="input_uri", default=None, metavar="URI",
@@ -45,13 +45,14 @@ def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespac
 
 
 def _split_inputs(values: List[str]) -> Tuple[Optional[str], List[str]]:
-    """Separate one JSON list of inputs (the old --input format) from name=value assignments."""
-    legacy = [v for v in values if v.lstrip().startswith("[")]
-    if not legacy:
-        return None, values
-    if len(values) > 1:
-        raise InputError(["--input with a JSON list of inputs cannot be combined with other --input flags"])
-    return legacy[0], []
+    """Separate the input JSON, a list or an object, from name=value assignments. Empty values are skipped."""
+    documents = [v for v in values if v.lstrip().startswith(("[", "{"))]
+    assignments = [v for v in values if v and v not in documents]
+    if not documents:
+        return None, assignments
+    if len(documents) + len(assignments) > 1:
+        raise InputError(["--input with input JSON cannot be combined with other --input flags"])
+    return documents[0], []
 
 
 def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
@@ -69,20 +70,20 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             Name of the block to be run. This is used as an identifier in the in-built logger.
         cfg_path (str): Path to the configuration that is meant to be used.
         input_json (Optional[str]):
-            JSON input array string. Overridden by any input flag, and takes precedence
-            over the env vars.
+            JSON input array string. Overridden by `--input <JSON>`, an empty `--input`
+            and `--input-uri`, and takes precedence over the env vars.
         input_uri (Optional[str]):
-            URI to input JSON (e.g. s3://...). Overridden by any input flag, and takes
-            precedence over the env vars.
+            URI to input JSON (e.g. s3://...). Overridden by `--input <JSON>`, an empty
+            `--input` and `--input-uri`, and takes precedence over the env vars.
         argv (Optional[Sequence[str]]):
             The arguments to read the flags from. `None` reads `sys.argv[1:]`. An
             `entry.py` that reads its own flags passes the arguments it did not use;
             a Jupyter kernel or a test runner passes `[]`.
 
     Resolution order of the input document, first one set wins:
-        `--input-uri` → `--input <JSON list>` → `input_uri` → `input_json`
-        → `INPUT_JSON_URI` → `INPUT_JSON` → `[{}]`. Passing any input flag discards both function
-        arguments, so a CLI flag can never be outranked by a programmatic one.
+        `--input-uri` → `--input <JSON>` → `input_uri` → `input_json`
+        → `INPUT_JSON_URI` → `INPUT_JSON` → `[{}]`. `--input-uri`, `--input <JSON>` or an
+        empty `--input` discards both function arguments, so they can never outrank a CLI flag.
         `--input name=value` flags are applied on top of the document.
 
     An input that is given as `""`, or left out when `preprocess()` takes it, gets its
@@ -100,10 +101,10 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
 
     cli_args = _parse_input_args(argv)
     try:
-        assignments: List[str] = []
-        if cli_args.inputs or cli_args.input_uri is not None:
-            input_json, assignments = _split_inputs(cli_args.inputs)
-            input_uri = cli_args.input_uri
+        document, assignments = _split_inputs(cli_args.inputs)
+        replaces_document = len(assignments) < len(cli_args.inputs) or cli_args.input_uri is not None
+        if replaces_document:
+            input_json, input_uri = document, cli_args.input_uri
 
         runner = JobRunner(
             block_name=name,

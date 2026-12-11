@@ -24,6 +24,9 @@ type runInputs struct {
 func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
 	r := &runInputs{}
 	for _, input := range inputs {
+		if input == "" {
+			continue
+		}
 		value, err := r.inputValue(input)
 		if err != nil {
 			return nil, err
@@ -41,7 +44,7 @@ func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
 // path. Other values, such as a path inside the image, are passed unchanged.
 func (r *runInputs) inputValue(input string) (string, error) {
 	name, value, ok := strings.Cut(input, "=")
-	if !ok || strings.HasPrefix(strings.TrimSpace(input), "[") {
+	if !ok || isInputJSON(input) {
 		return input, nil
 	}
 	if file, isFileRef := strings.CutPrefix(value, "@"); isFileRef && isLocalFile(file) {
@@ -82,4 +85,11 @@ func looksLikeLocalPath(value string) bool {
 func isLocalFile(file string) bool {
 	info, err := os.Stat(file)
 	return err == nil && !info.IsDir()
+}
+
+// isInputJSON is true for the input JSON, a list or an object, which is
+// passed to the block unchanged.
+func isInputJSON(input string) bool {
+	trimmed := strings.TrimSpace(input)
+	return strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "{")
 }
