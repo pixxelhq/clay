@@ -48,6 +48,9 @@ func runLocal(projectDir string, cfg *config.Config, positional []string) error 
 	}
 	if blockInputs.stdin {
 		cmd.Stdin = os.Stdin
+		if isTerminal(os.Stdin) {
+			fmt.Fprintln(os.Stderr, "reading inputs from stdin; end with Ctrl-D (Ctrl-Z, then Enter, on Windows)")
+		}
 	}
 	var stdout bytes.Buffer
 	var stderr tailBuffer
