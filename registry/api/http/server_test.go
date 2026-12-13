@@ -1,12 +1,17 @@
 package http
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/pixxelhq/clay/registry/config"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -51,10 +56,76 @@ func TestRunMigrationConnectionErrorHasNoCredentials(t *testing.T) {
 	assert.EqualError(t, err, wantConnErr)
 }
 
-func TestConfigureStoreConnectionErrorHasNoCredentials(t *testing.T) {
-	err := newUnreachableDBServer(t).ConfigureStore()
+func TestWaitForDatabaseConnectionErrorHasNoCredentials(t *testing.T) {
+	svr := newUnreachableDBServer(t)
+	require.NoError(t, svr.ConfigureStore())
+
+	err := svr.waitForDatabase(svr.db.Ping, time.Second)
 	assertNoCredentials(t, err)
-	assert.EqualError(t, err, wantConnErr)
+	assert.EqualError(t, err, wantConnErr+" (gave up after 1s)")
+}
+
+func TestWaitForDatabaseRetriesUntilTheDatabaseIsUp(t *testing.T) {
+	svr := newUnreachableDBServer(t)
+	attempts := 0
+	ping := func() error {
+		attempts++
+		if attempts < 3 {
+			return errors.New("connection refused")
+		}
+		return nil
+	}
+
+	require.NoError(t, svr.waitForDatabase(ping, 10*time.Second))
+	assert.Equal(t, 3, attempts)
+}
+
+func newWaitingServer(t *testing.T) *Server {
+	t.Helper()
+	svr := NewServer()
+	svr.Cfg = newUnreachableDBServer(t).Cfg
+	require.NoError(t, svr.ConfigureStore())
+	require.NoError(t, svr.MapHealthRoutes())
+	require.NoError(t, svr.MapRoutes())
+	return svr
+}
+
+func get(svr *Server, path string) *httptest.ResponseRecorder {
+	recorder := httptest.NewRecorder()
+	svr.Router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	return recorder
+}
+
+func TestPingAnswersWhileWaitingForTheDatabase(t *testing.T) {
+	recorder := get(newWaitingServer(t), "/ping")
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.JSONEq(t, `{"status":"ok"}`, recorder.Body.String())
+}
+
+func TestHealthzIsUnavailableWhileWaitingForTheDatabase(t *testing.T) {
+	recorder := get(newWaitingServer(t), "/healthz")
+	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+	assert.JSONEq(t, `{"status":"unavailable"}`, recorder.Body.String())
+}
+
+func TestHealthzIsUnavailableWhenTheDatabaseGoesAway(t *testing.T) {
+	svr := newWaitingServer(t)
+	svr.databaseReady.Store(true)
+
+	recorder := get(svr, "/healthz")
+	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+}
+
+func TestBlockEndpointsAreUnavailableWhileWaitingForTheDatabase(t *testing.T) {
+	recorder := get(newWaitingServer(t), "/v1/blocks")
+	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+	assert.JSONEq(t, `{"data":null,"error":"the registry is waiting for its database"}`, recorder.Body.String())
+}
+
+func TestServerRunsInReleaseModeByDefault(t *testing.T) {
+	t.Setenv(gin.EnvGinMode, "")
+	NewServer()
+	assert.Equal(t, gin.ReleaseMode, gin.Mode())
 }
 
 func TestRunMigrationBadMigrationPathIsNotAConnectionError(t *testing.T) {

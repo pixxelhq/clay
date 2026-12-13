@@ -6,6 +6,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 
 ## Unreleased
 ### New Features
+- The registry has a `/healthz` endpoint: `{"status": "ok"}` when the database
+  can be reached, and 503 when it cannot. `/ping` does not check the database
+  and now returns `{"status": "ok"}` instead of the text `"{pong}"`.
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
   `<name>:<version>` from `clay.yaml` as `<host>/<name>:<version>` and pushes
   it, as `clay publish` does. `clay push <image>` with a full image name no
@@ -52,6 +55,11 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
+- The registry no longer stops when Postgres is not ready yet. It serves HTTP
+  at once and retries the database for up to 60 seconds before it runs the
+  migrations. Until the database is ready, the `/v1/` endpoints return 503.
+- The registry runs gin in release mode, so its logs no longer have gin's
+  debug warnings. Set `GIN_MODE=debug` to get them back.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

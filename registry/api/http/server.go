@@ -1,12 +1,16 @@
 package http
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	llog "log"
 	"net"
 	"net/http"
+	"os"
+	"sync/atomic"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -25,15 +29,26 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
+const (
+	databaseStartupTimeout = 60 * time.Second
+	healthCheckTimeout     = 2 * time.Second
+)
+
 type Server struct {
 	Router *gin.Engine
 	Cfg    *config.Config
 	Store  store.Store
 
 	Block block.Service
+
+	db            *sql.DB
+	databaseReady atomic.Bool
 }
 
 func NewServer() *Server {
+	if os.Getenv(gin.EnvGinMode) == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	return &Server{
 		Router: gin.Default(),
 	}
@@ -44,13 +59,25 @@ func (svr *Server) Init() {
 	requireFn(
 		svr.LoadConfig,
 		svr.InitLogger,
-		svr.RunMigration,
 		svr.ConfigureStore,
 		svr.ConfigureService,
+		svr.MapHealthRoutes,
 		svr.MapRoutes,
 		svr.ConfigureSwagger,
 		svr.ConfigureMetric,
 	)
+}
+
+func (svr *Server) PrepareDatabase() error {
+	if err := svr.waitForDatabase(svr.db.Ping, databaseStartupTimeout); err != nil {
+		return err
+	}
+	if err := svr.RunMigration(); err != nil {
+		return err
+	}
+	svr.databaseReady.Store(true)
+	log.Info("database is ready")
+	return nil
 }
 
 func (svr *Server) LoadConfig() error {
@@ -86,19 +113,34 @@ func (svr *Server) dbConnError(err error) error {
 	return fmt.Errorf("cannot connect to database %q on host %q: %s", svr.Cfg.DBName, svr.Cfg.DBHost, reason)
 }
 
+// sql.Open does not connect, so this works before the database is up.
 func (svr *Server) ConfigureStore() error {
 	conn, err := sql.Open("postgres", svr.dsn())
 	if err != nil {
 		return svr.dbConnError(err)
 	}
 
-	err = conn.Ping()
-	if err != nil {
-		return svr.dbConnError(err)
-	}
-
+	svr.db = conn
 	svr.Store = store.NewStore(conn)
 	return nil
+}
+
+func (svr *Server) waitForDatabase(ping func() error, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	delay := 500 * time.Millisecond
+	for attempt := 1; ; attempt++ {
+		err := ping()
+		if err == nil {
+			return nil
+		}
+		connErr := svr.dbConnError(err)
+		if time.Now().Add(delay).After(deadline) {
+			return fmt.Errorf("%w (gave up after %s)", connErr, timeout)
+		}
+		log.Errorf("%v; retry %d in %s", connErr, attempt, delay)
+		time.Sleep(delay)
+		delay = min(delay*2, 5*time.Second)
+	}
 }
 
 func (svr *Server) RunMigration() error {
@@ -156,10 +198,39 @@ func requireFn(fns ...func() error) {
 	}
 }
 
-func (svr *Server) Start() error {
+func (svr *Server) MapHealthRoutes() error {
 	svr.Router.GET("/ping", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, `{pong}`)
+		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+	svr.Router.GET("/healthz", func(ctx *gin.Context) {
+		if !svr.databaseAvailable(ctx) {
+			ctx.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
+			return
+		}
+		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
+	return nil
+}
 
+func (svr *Server) databaseAvailable(ctx context.Context) bool {
+	if !svr.databaseReady.Load() {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, healthCheckTimeout)
+	defer cancel()
+	return svr.db.PingContext(ctx) == nil
+}
+
+func (svr *Server) requireDatabaseReady(ctx *gin.Context) {
+	if !svr.databaseReady.Load() {
+		ctx.AbortWithStatusJSON(http.StatusServiceUnavailable, &RegistryResponse[any]{
+			Error: "the registry is waiting for its database",
+		})
+		return
+	}
+	ctx.Next()
+}
+
+func (svr *Server) Start() error {
 	return svr.Router.Run(fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
 }
