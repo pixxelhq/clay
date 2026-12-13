@@ -220,6 +220,15 @@ func assertRegistryHostEnvBehavior[T any](t *testing.T, baseArgs []string, wantR
 		require.NoError(t, json.Unmarshal([]byte(out), &got))
 		assert.Equal(t, wantPayload, got)
 	})
+
+	t.Run("rejects a mistyped scheme", func(t *testing.T) {
+		args := append(append([]string{}, baseArgs...), "--clay-registry", "http:/localhost:8089")
+		out, err := runViaRoot(t, args...)
+
+		require.Error(t, err)
+		assert.Equal(t, "--clay-registry must start with http:// or https://, got http:/localhost:8089", err.Error())
+		assert.Empty(t, out)
+	})
 }
 
 func TestResolveClayRegistryHost(t *testing.T) {
@@ -262,12 +271,35 @@ func TestResolveClayRegistryHost(t *testing.T) {
 		assert.Empty(t, got)
 	})
 
-	t.Run("adds http:// when there is no scheme", func(t *testing.T) {
-		for _, in := range []string{"localhost:8089", "localhost:8089/", " localhost:8089 "} {
+	t.Run("adds http:// to a loopback host without a scheme", func(t *testing.T) {
+		for in, want := range map[string]string{
+			"localhost:8089":   "http://localhost:8089",
+			"localhost:8089/":  "http://localhost:8089",
+			" localhost:8089 ": "http://localhost:8089",
+			"localhost":        "http://localhost",
+			"127.0.0.1:8089":   "http://127.0.0.1:8089",
+			"[::1]:8089":       "http://[::1]:8089",
+		} {
 			got, err := resolveClayRegistryHost(in)
 
 			require.NoError(t, err)
-			assert.Equal(t, "http://localhost:8089", got, in)
+			assert.Equal(t, want, got, in)
+		}
+	})
+
+	t.Run("leaves other values without a scheme unchanged", func(t *testing.T) {
+		for _, in := range []string{
+			"clay.example.com",
+			"registry:8089",
+			"http:/localhost:8089",
+			"https:clay.example.com",
+			"localhost.example.com:8089",
+			"user@localhost:8089",
+		} {
+			got, err := resolveClayRegistryHost(in)
+
+			require.NoError(t, err)
+			assert.Equal(t, in, got, in)
 		}
 	})
 

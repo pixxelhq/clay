@@ -52,9 +52,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
-- A Clay registry URL without a scheme, such as `localhost:8089` in
-  `--clay-registry` or `CLAY_REGISTRY_HOST`, gets `http://` instead of
-  failing. A value of only spaces counts as unset.
+- A local Clay registry URL without a scheme, such as `localhost:8089` or
+  `127.0.0.1:8089` in `--clay-registry` or `CLAY_REGISTRY_HOST`, gets
+  `http://` instead of failing. Any other URL still needs `http://` or
+  `https://`, and a URL without a host, such as `http:/localhost:8089`, gets
+  that error instead of "cannot reach". A value of only spaces counts as
+  unset.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

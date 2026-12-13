@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
@@ -34,10 +36,23 @@ func resolveClayRegistryHost(flag string) (string, error) {
 	if host == "" {
 		return "", errors.New("no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST")
 	}
-	if !strings.Contains(host, "://") {
+	if isLoopbackWithoutScheme(host) {
 		host = "http://" + host
 	}
 	return strings.TrimSuffix(host, "/"), nil
+}
+
+func isLoopbackWithoutScheme(host string) bool {
+	u, err := url.Parse("http://" + host)
+	if err != nil || u.User != nil {
+		return false
+	}
+	name := u.Hostname()
+	if name == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(name)
+	return ip != nil && ip.IsLoopback()
 }
 
 func writePrettyJSON(v any) error {
