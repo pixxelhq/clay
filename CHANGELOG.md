@@ -52,6 +52,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
+- `clay block describe -v`, `clay block list -v` and the `clay publish` check
+  for an already published version find a version written with a leading `v`
+  or in short form: `v0.0.1` finds `0.0.1`, and `0.1` finds `0.1.0`. Before,
+  `clay publish` with `version: v0.0.1` built and pushed the image before the
+  registry rejected it. A `version` that is not a semantic version now stops
+  `clay publish` before the build.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

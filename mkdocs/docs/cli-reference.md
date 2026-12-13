@@ -236,12 +236,9 @@ clay publish [flags]
 
 Before building, `clay publish` asks the Clay registry whether the `name` and `version` from `clay.yaml` are already published. If they are, it stops with an error before building or pushing anything. Bump `version` in `clay.yaml` to publish a new version.
 
-The check sends `version` exactly as written in `clay.yaml`, but the registry stores each version in full `MAJOR.MINOR.PATCH` form, without a leading `v`: `v0.0.1` is stored as `0.0.1`, and `0.1` as `0.1.0`. So:
+The registry stores each version in full `MAJOR.MINOR.PATCH` form, without a leading `v`: `v0.0.1` is stored as `0.0.1`, and `0.1` as `0.1.0`. The check looks up `version` in that form, so `v0.0.1` in `clay.yaml` finds a published `0.0.1`.
 
-- With all three parts and no `v`, such as `0.0.1`, the check works: a published version is found before anything is built.
-- With a `v`-prefixed version such as `v0.0.1`, which is what `clay new` and `clay init` write, or a short version such as `0.1`, the check does not find it. `clay publish` then builds the image and pushes it under the same tag as the published image, and only after that does the registry reject the version as already published.
-
-The registry also rejects a `version` that is not a semantic version, after the image has been pushed.
+A `version` that is not a semantic version, such as `latest`, stops `clay publish` before the build.
 
 ---
 
@@ -263,7 +260,7 @@ clay block list [flags]
 | `-v, --version` | With `--name`, show only this version | — |
 | `--clay-registry` | Clay block registry URL. Required unless `CLAY_REGISTRY_HOST` is set | — |
 
-Without flags, `clay block list` shows the latest version of each block: the highest semantic version. `-v` is ignored without `-n`. Pass the version as the registry stores it, without a leading `v` (see [Publish](#publish)); `-v latest` shows the highest version.
+Without flags, `clay block list` shows the latest version of each block: the highest semantic version. `-v` is ignored without `-n`. `-v 0.1.0`, `-v v0.1.0` and `-v 0.1` all find the version the registry stores as `0.1.0` (see [Publish](#publish)); `-v latest` shows the highest version.
 
 Both `clay block list` and `clay block describe` read `--clay-registry`, falling back to `CLAY_REGISTRY_HOST` when the flag is omitted (the flag wins when both are set).
 
@@ -284,7 +281,7 @@ clay block describe <name> [flags]
 | `-v, --version` | Specific version to describe | — |
 | `--clay-registry` | Clay block registry URL. Required unless `CLAY_REGISTRY_HOST` is set | — |
 
-As with `clay block list`, pass the version without a leading `v`, for example `-v 0.0.1` for `version: v0.0.1`. `-v latest` describes the highest version.
+As with `clay block list`, `-v 0.0.1` and `-v v0.0.1` find the same version. `-v latest` describes the highest version.
 
 ---
 

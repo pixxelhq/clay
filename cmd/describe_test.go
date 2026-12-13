@@ -100,6 +100,22 @@ func TestDescribeBlock_QueriesAndFormatting(t *testing.T) {
 			wantRequest: "GET /v1/blocks/ndvi/versions/0.2.0",
 			verifyOut:   func(t *testing.T, out string) { assertIndentedJSON(t, out, "\n  \"id\"", single) },
 		},
+		{
+			name: "-v with a leading v finds the stored version",
+			makeArgs: func(serverURL string) []string {
+				return []string{"block", "describe", "ndvi", "--clay-registry", serverURL, "-v", "v0.2.0"}
+			},
+			wantRequest: "GET /v1/blocks/ndvi/versions/0.2.0",
+			verifyOut:   func(t *testing.T, out string) { assertIndentedJSON(t, out, "\n  \"id\"", single) },
+		},
+		{
+			name: "-v with a short version finds the stored version",
+			makeArgs: func(serverURL string) []string {
+				return []string{"block", "describe", "ndvi", "--clay-registry", serverURL, "-v", "0.2"}
+			},
+			wantRequest: "GET /v1/blocks/ndvi/versions/0.2.0",
+			verifyOut:   func(t *testing.T, out string) { assertIndentedJSON(t, out, "\n  \"id\"", single) },
+		},
 	}
 
 	for _, tt := range tests {
