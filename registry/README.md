@@ -57,6 +57,11 @@ the first migration does that.
 The server applies all pending migrations when it starts, using the settings
 in `app.env`. You do not need to run them by hand.
 
+If a migration fails, the server exits and does not roll anything back. When
+the SQL of a migration fails, golang-migrate marks the database version as
+dirty; fix the database, then set the version with `migrate force <version>`
+before you start the server again.
+
 To run them by hand, use these targets. They need golang-migrate. They do not
 read `app.env`; they use the `DB_URL` in the `Makefile`. Override it if your
 database differs:

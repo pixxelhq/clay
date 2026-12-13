@@ -12,6 +12,7 @@ import (
 	"github.com/pixxelhq/clay/registry/config"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-migrate/migrate/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -146,4 +147,17 @@ func TestDBConnErrorDropsUnknownErrors(t *testing.T) {
 	err := svr.dbConnError(parseErr)
 	assertNoCredentials(t, err)
 	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": unknown error`)
+}
+
+func TestApplyMigrationsReturnsTheError(t *testing.T) {
+	migrationErr := errors.New("migration failed: syntax error")
+
+	err := applyMigrations(func() error { return migrationErr })
+	assert.ErrorIs(t, err, migrationErr)
+	assert.EqualError(t, err, "running migrations: migration failed: syntax error")
+}
+
+func TestApplyMigrationsAcceptsNoChange(t *testing.T) {
+	assert.NoError(t, applyMigrations(func() error { return migrate.ErrNoChange }))
+	assert.NoError(t, applyMigrations(func() error { return nil }))
 }

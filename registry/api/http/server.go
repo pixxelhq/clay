@@ -154,15 +154,17 @@ func (svr *Server) RunMigration() error {
 		return svr.dbConnError(err)
 	}
 
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		log.Errorf("error running migration: %v\n", err)
-		log.Info("rolling back migration due to above failure")
-		if rbErr := m.Steps(-1); rbErr != nil {
-			log.Errorf("error rolling back migration: %v\n", rbErr)
-			return rbErr
-		}
-	}
+	defer m.Close()
 
+	return applyMigrations(m.Up)
+}
+
+// A failed migration stops the server and is never rolled back: a rollback
+// would run the down migration of the last migration that worked.
+func applyMigrations(up func() error) error {
+	if err := up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("running migrations: %w", err)
+	}
 	return nil
 }
 
