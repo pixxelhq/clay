@@ -18,6 +18,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
   variables, callback server, storage or network. `BlockWrapper(config=...)`
   also accepts the specification as a dict.
+- `clay run --input text="I love it" --input scale=1` sets inputs by name;
+  `format` and `type` come from `clay.yaml` in the image. `name.field=value`
+  sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
+  and `name=@input1.json` reads the input from a file: an object with a
+  `value` key is the whole input, and any other JSON, such as GeoJSON, is its
+  value. Input JSON, a list or an object, still works.
+- `clay run` mounts local files named in `--input` read-only into the
+  container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
   unknown name, a missing required input, a value of the wrong type or
   malformed JSON gives one `error:` line each, all at once, a `bad_request`
@@ -36,6 +44,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `entry.py` that reads its own flags passes the rest with
   `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
   `argv=[]`.
+- `--input name=value` needs an image built with this release. An image with
+  an older `pixxel-clay` reads only input JSON in `--input` and
+  `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the

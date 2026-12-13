@@ -178,7 +178,7 @@ def _build_inputs(
 
     built: Dict[str, datatypes.DataWrapper] = {}
     required = required_inputs(block_cls.preprocess, declared)
-    for fields in resolve_inputs(given, declared, required, accepted_inputs(block_cls.preprocess)):
+    for fields in resolve_inputs(given, [], declared, required, accepted_inputs(block_cls.preprocess)):
         typed_input: datatypes.DataWrapper = datatypes.FromDict(fields, wrap=True)  # type: ignore[assignment]
         if typed_input.get_format() == datatypes.FormatTypes.RASTER.value:
             typed_input.set_field("stac_url", str(declared[fields["name"]].get("default", "")))
