@@ -18,6 +18,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
   variables, callback server, storage or network. `BlockWrapper(config=...)`
   also accepts the specification as a dict.
+- The block checks its inputs against `clay.yaml` before `setup()` runs. An
+  unknown name, a missing required input, a value of the wrong type or
+  malformed JSON gives one `error:` line each, all at once, a `bad_request`
+  failure callback and exit code 2. Empty inputs get their `clay.yaml`
+  default, and so do inputs that are left out when `preprocess()` takes
+  them. `clay.testing.run_block` runs the same checks.
+- An input that is left out now gets its `clay.yaml` default, even when
+  `preprocess()` has its own Python default for it. Put defaults in
+  `clay.yaml`.
+- An input whose run JSON has no `is_artifact` now takes it from `clay.yaml`.
+  Before, it got the datatype default (`true` for `raster`, `vector` and
+  `tabular`), so `is_artifact: false` in `clay.yaml` now turns off the
+  download for such an input.
 - The block rejects unknown flags with exit code 2, and `--help` prints its
   usage without running the block: `clay run <image> -- --help`. An
   `entry.py` that reads its own flags passes the rest with
@@ -25,6 +38,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `argv=[]`.
 
 ### Bug Fixes
+- An input with a numeric `default:` in `clay.yaml` no longer crashes the
+  block, and a run with no input gives "missing required input" instead of
+  `KeyError: 'format'`.
 - `clay run` and `clay push` check that the image exists with
   `docker image inspect` instead of piping `docker images` into `grep`, so
   they work on Windows, which has no `grep`.
