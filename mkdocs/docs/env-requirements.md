@@ -20,25 +20,71 @@ These variables configure how the Clay runtime inside the block container reads 
 
 ## 2. Passing input: `--input` and `--input-uri`
 
-`clay.Run()` reads two command-line flags. They take precedence over the `input_json` and
+`clay.Run()` reads these command-line flags. They take precedence over the `input_json` and
 `input_uri` arguments of `clay.Run()` and over `INPUT_JSON_URI` and `INPUT_JSON` (section 4):
 
 | flag | carries |
 |------|---------|
-| `--input '<json>'` | the input array inline |
-| `--input-uri '<uri>'` | an `s3://` URI Clay downloads the array from. Other schemes are not supported |
+| `--input name=value` | the value of one input. Can be repeated |
+| `--input name.field=value` | one field of an input, such as `input1.properties.bands=["B4"]` |
+| `--input name=@file.json` | the input, read from a JSON file: an object with a `value` key is the whole input object; any other JSON, such as GeoJSON, is the value |
+| `--input '<json>'` | the input JSON inline: the input list, or an object with one key for each input. It cannot be combined with other `--input` flags |
+| `--input-uri '<uri>'` | an `s3://` URI Clay downloads the input list from. Other schemes are not supported |
+
+For an input whose `type` in `clay.yaml` is `int`, `float`, `bool` or `boolean`, the value of
+`name=value` is read as JSON when it parses, and as text otherwise. Other inputs keep the text as
+given: `--input id=123` for a `str` input is `"123"`, and so is `--input id.value=123`. The value
+of `name.field=value` is read as JSON when it parses, and as text otherwise.
+
+A value that starts with `@` is read as a file. To pass text that starts with `@`, use the input
+JSON: `--input '{"handle": "@pixxel"}'`. An empty `--input` is skipped.
 
 ```bash
 # directly
-python entry.py --input '[{"format":"string","name":"index","type":"str","value":"TVI"}]'
+python entry.py --input index=TVI
 
-# through the CLI, which forwards the flag to the container entrypoint
-clay run my-block:v1.0.0 --input '[{"name":"raster","type":"url","format":"raster","value":"s3://…"}]'
+# through the CLI, which forwards the flags to the container entrypoint
+clay run my-block:v1.0.0 --input raster=s3://… --input 'raster.properties.bands=["B4"]'
 clay run my-block:v1.0.0 --input "$(cat sample-input.json)"
 ```
 
-If neither flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JSON`
+`clay run` mounts local files named in `--input` flags into the container; see
+[CLI Reference](cli-reference.md#run).
+
+If no flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JSON`
 (section 4).
+
+The input JSON is the input list, or an object with one key for each input. `--input name=value`
+flags are applied on top of it. Inputs given as `""`
+get the `default` from `clay.yaml`, and so do inputs that are left out when `preprocess()` takes
+them as an argument (or takes `**kwargs`). In an input list, the `format` and `type` given are
+kept; missing ones come from `clay.yaml`.
+
+Clay checks the inputs before the block's `setup()` runs. It reports every problem at once, one
+`error:` line each on stderr, sends a failure callback with failure type `bad_request`, and exits
+with code 2. For example:
+
+```text
+error: unknown input "txt" (declared: text, scale)
+error: missing required input "text"
+error: input "scale" must be an integer, got "abc"
+```
+
+It also stops when the input JSON is not valid, or when an input has no `format` or an unknown
+`format` in `clay.yaml` or the input. An input is required when it has no `default` in
+`clay.yaml` and `preprocess()` has a parameter of that name without a default. An unknown flag
+prints `error: unknown flag --inptu` and the usage, and exits with code 2. `--help` prints the
+usage and exits without running the block.
+If your `entry.py` reads its own flags, pass Clay the arguments it did not use, so
+`--input` and `--input-uri` still work:
+
+```python
+args, rest = parser.parse_known_args()
+clay.Run(block=MyBlock, name="MyBlock", cfg_path=str(specification_path), argv=rest)
+```
+
+In a Jupyter kernel or a test runner, whose arguments are not for the block, pass
+`argv=[]` so Clay does not read the command line.
 
 !!! note
     Clay does not read `INPUT_JSON_ENV_KEY`. It always reads `INPUT_JSON`.
@@ -48,8 +94,8 @@ If neither flag is given, Clay falls back to `INPUT_JSON_URI` and then `INPUT_JS
 ## 3. `INPUT_JSON_JQ_FILTER`
 
 - **Purpose**: A [jq](https://jqlang.github.io/jq/) filter applied to the input JSON before
-  Clay parses it. It applies to input from any source (`--input`, `--input-uri`,
-  `INPUT_JSON_URI` or `INPUT_JSON`). If the filter fails, the block fails with
+  Clay parses it. It applies to the input JSON from any source (`--input-uri`,
+  `--input` input JSON, `INPUT_JSON_URI` or `INPUT_JSON`), not to `--input name=value` flags. If the filter fails, the block fails with
   `Failed to process input JSON with jq filter`.
 - **Default**: unset, so the input JSON is used as is.
 - **Example value**:
@@ -72,20 +118,22 @@ filter above:
 
 ## 4. `INPUT_JSON` and `INPUT_JSON_URI`
 
-- **Purpose**: The env-var fallback for block input data, used when neither `--input` nor
-  `--input-uri` is passed.
+- **Purpose**: The env-var fallback for block input data, used when no input flag is passed.
 - **Format**: JSON string (typically a list of dictionaries, specifying `name`, `type`, `format`, and `value`).
-- **Resolution order**: `--input-uri` → `--input` → `INPUT_JSON_URI` → `INPUT_JSON` → `[{}]`.
+- **Resolution order**: `--input-uri` → `--input <JSON>` → `INPUT_JSON_URI` → `INPUT_JSON`
+  → `[{}]`.
   When a block is started from Python with
-  `clay.Run(block, name, cfg_path, input_json=..., input_uri=...)`, those arguments come after
-  the CLI flags and before the environment variables. If either CLI flag is passed, even empty,
-  Clay ignores both arguments.
+  `clay.Run(block, name, cfg_path, input_json=..., input_uri=...)`, `input_uri` and then
+  `input_json` come after the CLI flags and before the environment variables. If
+  `--input-uri`, `--input <JSON>` or an empty `--input` is passed, Clay ignores both arguments.
+  `--input name=value` flags do not: they are applied on top of the arguments.
   The first one that is set and not empty wins. An empty `--input-uri`, `--input` or
   `INPUT_JSON_URI` reads the same as unset. `INPUT_JSON` is different: if it is set to an empty
-  string, Clay uses it and fails to parse it as JSON.
-- **No input**: If nothing is set, the input is `[{}]`. That item has no `format`, so the block
-  fails with `KeyError: 'format'` before it sends any callback. A block with no inputs must get an
-  empty list, for example `--input '[]'`.
+  string, Clay uses it and stops with `error: input JSON is not valid`.
+  `--input name=value` flags are then applied on top, and inputs that are still missing get their
+  `default` from `clay.yaml` (section 2).
+- **No input**: If nothing is set, the input is `[{}]`, which gives no inputs. A block runs
+  without any input when none of its inputs is required (section 2).
 - **`INPUT_JSON_URI`**: an `s3://` URI Clay downloads the array from instead of reading it
   inline. Use it for large inputs.
 - **Usage**: For local runs, set `INPUT_JSON` manually or use the test_block.py script, which sets

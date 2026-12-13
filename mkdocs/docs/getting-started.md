@@ -271,7 +271,7 @@ Build and test the block locally.
     clay run --input "$(cat tests/sample_block_inputs.json)"
     ```
 
-    Run it in the project folder: `clay run` reads `clay.yaml`. Without an image name, it runs `<name>:<version>` from `clay.yaml`, the image that `clay build` made.
+    Or set each input with `--input name=value`, for example `clay run --input input1=starting-point --input input2=5`. Run it in the project folder: `clay run` reads `clay.yaml`. Without an image name, it runs `<name>:<version>` from `clay.yaml`, the image that `clay build` made.
 
     The block prints `Using configuration located at: /clay.yaml`, then one JSON log line per event. The log level is `DEBUG`, so the lines include:
 

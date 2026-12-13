@@ -21,8 +21,40 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay block list` and `clay block describe` fall back to `CLAY_REGISTRY_HOST`
   when `--clay-registry` is omitted or empty (with the flag taking precedence),
   and their `--help` text and docs match.
+- `clay run --input text="I love it" --input scale=1` sets inputs by name;
+  `format` and `type` come from `clay.yaml` in the image. `name.field=value`
+  sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
+  and `name=@input1.json` reads the input from a file: an object with a
+  `value` key is the whole input, and any other JSON, such as GeoJSON, is its
+  value. Input JSON, a list or an object, still works.
+- `clay run` mounts local files named in `--input` read-only into the
+  container.
+- The block checks its inputs against `clay.yaml` before `setup()` runs. An
+  unknown name, a missing required input, a value of the wrong type or
+  malformed JSON gives one `error:` line each, all at once, a `bad_request`
+  failure callback and exit code 2. Empty inputs get their `clay.yaml`
+  default, and so do inputs that are left out when `preprocess()` takes
+  them. `clay.testing.run_block` runs the same checks.
+- An input that is left out now gets its `clay.yaml` default, even when
+  `preprocess()` has its own Python default for it. Put defaults in
+  `clay.yaml`.
+- An input whose run JSON has no `is_artifact` now takes it from `clay.yaml`.
+  Before, it got the datatype default (`true` for `raster`, `vector` and
+  `tabular`), so `is_artifact: false` in `clay.yaml` now turns off the
+  download for such an input.
+- The block rejects unknown flags with exit code 2, and `--help` prints its
+  usage without running the block: `clay run <image> -- --help`. An
+  `entry.py` that reads its own flags passes the rest with
+  `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
+  `argv=[]`.
+- `--input name=value` needs an image built with this release. An image with
+  an older `pixxel-clay` reads only input JSON in `--input` and
+  `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
+- An input with a numeric `default:` in `clay.yaml` no longer crashes the
+  block, and a run with no input gives "missing required input" instead of
+  `KeyError: 'format'`.
 - `clay run` and `clay push` check that the image exists with
   `docker image inspect` instead of piping `docker images` into `grep`, so
   they work on Windows, which has no `grep`.
@@ -33,6 +65,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   GoReleaser download names, and `clay block list` instead of
   `clay list block`. MinIO works through `AWS_ENDPOINT_URL`; `clay block
   assets` accepts AWS S3 URLs only.
+- The README Quickstart ends with `clay run`, and CI runs the Quickstart on
+  each pull request.
 - The CLI reference and getting-started guide list `clay run --input` and
   `--input-uri`, `clay publish --catalog-url`, and which publish flags are
   required, and describe `clay block assets upload-catalog` as it works: it
