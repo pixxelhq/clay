@@ -18,6 +18,11 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
   variables, callback server, storage or network. `BlockWrapper(config=...)`
   also accepts the specification as a dict.
+- The block rejects unknown flags with exit code 2, and `--help` prints its
+  usage without running the block: `clay run <image> -- --help`. An
+  `entry.py` that reads its own flags passes the rest with
+  `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
+  `argv=[]`.
 
 ### Bug Fixes
 - `clay run` and `clay push` check that the image exists with

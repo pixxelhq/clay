@@ -298,11 +298,13 @@ func runDockerImageCmd() *cobra.Command {
 			<name>:<version> from clay.yaml, the image that clay build makes.
 
 			[args...] are passed to the container. They need [image] before
-			them, or the first one is taken as the image.
+			them, or the first one is taken as the image. Put -- before flags
+			for the block, such as -- --help, so that clay run does not read them.
 		`),
 		Example: heredoc.Doc(`
 			clay run --input "$(cat tests/sample_block_inputs.json)"
 			clay run my-block:0.1.0 --input '[{"name":"raster","value":"s3://..."}]'
+			clay run my-block:0.1.0 -- --help
 		`),
 		RunE: runImage,
 		Args: cobra.ArbitraryArgs,

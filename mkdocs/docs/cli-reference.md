@@ -203,6 +203,8 @@ clay run [IMAGE] [ARGS...] [flags]
 
 For example, `clay run --input "$(cat tests/sample_block_inputs.json)"` runs the image that `clay build` made. See [Passing input](env-requirements.md#2-passing-input-input-and-input-uri).
 
+Flags for the block itself go after the image and `--`, for example `clay run my-block:0.1.0 -- --help`. Without `--`, `clay run` reads them as its own flags.
+
 If `gpu: true` is set in `clay.yaml`, the container runs with `--gpus all`. This needs the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 ### Publish
