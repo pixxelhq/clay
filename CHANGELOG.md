@@ -52,6 +52,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
+- `clay block describe` with a block that is not in the registry exits with
+  `error: block "nope" not found` instead of printing `[]`, and a missing
+  version gives `error: version 9.9.9 of block "myblock" not found`.
+  `clay block list -n` with an unknown name still prints `[]`. The registry
+  now returns 404 for an unknown block, as it already did for an unknown
+  version; that part takes effect when you redeploy the registry.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

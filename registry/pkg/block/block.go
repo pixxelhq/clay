@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/Masterminds/semver"
@@ -153,11 +154,11 @@ func (bs *block) GetBlocksWithLatestVersion(ctx context.Context) ([]*Block, erro
 
 func (bs *block) GetBlockByName(ctx context.Context, name string) ([]*Block, error) {
 	blockVersions, err := bs.store.GetBlockAllVersionByName(ctx, name)
-	if store.PGErrorToRegistryError(err).Code == rerr.ErrDoesNotExists {
-		return []*Block{}, nil
-	}
-	if err != nil {
+	if err != nil && store.PGErrorToRegistryError(err).Code != rerr.ErrDoesNotExists {
 		return nil, err
+	}
+	if len(blockVersions) == 0 {
+		return nil, blockNotFound(name)
 	}
 
 	blocks := make([]*Block, 0, len(blockVersions))
@@ -196,7 +197,7 @@ func (bs *block) GetBlockByNameAndVersion(ctx context.Context, name, version str
 	if err != nil {
 		pgErr := store.PGErrorToRegistryError(err)
 		if pgErr.Code == rerr.ErrDoesNotExists {
-			pgErr.Message = "block with the given name and version does not exists"
+			pgErr.Message = fmt.Sprintf("version %s of block %q not found", version, name)
 		}
 		return nil, pgErr
 	}
@@ -229,7 +230,7 @@ func (bs *block) GetLatestBlock(ctx context.Context, name string) (*Block, error
 	}
 
 	if len(blockVersions) == 0 {
-		return nil, rerr.NewError(rerr.ErrDoesNotExists, "block with the given name does not exist")
+		return nil, blockNotFound(name)
 	}
 
 	var (
@@ -272,4 +273,8 @@ func (bs *block) GetLatestBlock(ctx context.Context, name string) (*Block, error
 		CreatedAt:     latestBlock.CreatedAt.Time,
 		UpdatedAt:     latestBlock.UpdatedAt.Time,
 	}, nil
+}
+
+func blockNotFound(name string) error {
+	return rerr.NewError(rerr.ErrDoesNotExists, fmt.Sprintf("block %q not found", name))
 }

@@ -12,6 +12,7 @@ import (
 
 var (
 	ErrAlreadyExists = errors.New("block_already_exists")
+	ErrNotFound      = errors.New("not found")
 )
 
 // Registry is a client for the Clay block registry HTTP API.
@@ -176,6 +177,9 @@ func (r *Registry) GetBlockByName(name string) (Blocks, error) {
 		return nil, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode == http.StatusOK && len(respData.Data) == 0) {
+		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to list blocks with name %s: %s", name, respData.Error)
 	}
@@ -207,6 +211,12 @@ func (r *Registry) GetBlockByNameAndVersion(name, version string) (*Block, error
 		return nil, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound && version == "latest" {
+		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("version %s of block %q %w", version, name, ErrNotFound)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to list block with name %s and version %s: %s", name, version, respData.Error)
 	}

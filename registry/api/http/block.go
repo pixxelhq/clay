@@ -116,6 +116,7 @@ func (bh *blockHandler) GetBlocksWithLatestVersion(ctx *gin.Context) {
 //	@Param			name		path	string		true	"Name of the block"
 //	@Success		200	{object}	RegistryResponse[GetBlocksByNameResponse]
 //	@Failure		400	{object}	RegistryResponse[any]
+//	@Failure		404	{object}	RegistryResponse[any]
 //	@Failure		500	{object}	RegistryResponse[any]
 //	@Router			/v1/blocks/{name} [get]
 func (bh *blockHandler) GetBlockByName(ctx *gin.Context) {
@@ -165,6 +166,7 @@ func (bh *blockHandler) GetBlockByName(ctx *gin.Context) {
 //	@Produce		json
 //	@Success		200	{object}	RegistryResponse[GetBlockByNameAndVersion]
 //	@Failure		400	{object}	RegistryResponse[any]
+//	@Failure		404	{object}	RegistryResponse[any]
 //	@Failure		500	{object}	RegistryResponse[any]
 //	@Router			/v1/blocks/{name}/versions/{version} [get]
 func (bh *blockHandler) GetBlockByNameAndVersion(ctx *gin.Context) {

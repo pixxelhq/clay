@@ -322,13 +322,13 @@ func TestGetBlockByName(t *testing.T) {
 			expectedError: nil,
 		},
 		{
-			name:      "should return empty list if no block found",
+			name:      "should return not found if no block found",
 			blockName: "Nonexistent Block",
 			mockSetup: func() {
 				mockStore.EXPECT().GetBlockAllVersionByName(gomock.Any(), gomock.Any()).Return([]store.GetBlockAllVersionByNameRow{}, nil)
 			},
-			expectedBlocks: []*Block{},
-			expectedError:  nil,
+			expectedBlocks: nil,
+			expectedError:  &rerr.RegistryError{Code: rerr.ErrDoesNotExists, Message: `block "Nonexistent Block" not found`},
 		},
 		{
 			name:      "should return error when db call fails",
@@ -442,6 +442,26 @@ func TestGetBlockByNameAndVersion(t *testing.T) {
 			},
 			expectedBlock: nil,
 			expectedError: &rerr.RegistryError{Code: rerr.ErrInternal, Err: assert.AnError},
+		},
+		{
+			name:      "should return not found for an unknown version",
+			blockName: "Test Block",
+			version:   "9.9.9",
+			mockSetup: func() {
+				mockStore.EXPECT().GetBlockByNameAndVersion(gomock.Any(), gomock.Any()).Times(1).Return(store.GetBlockByNameAndVersionRow{}, sql.ErrNoRows)
+			},
+			expectedBlock: nil,
+			expectedError: &rerr.RegistryError{Code: rerr.ErrDoesNotExists, Message: `version 9.9.9 of block "Test Block" not found`, Err: sql.ErrNoRows},
+		},
+		{
+			name:      "should return not found for latest of an unknown block",
+			blockName: "Test Block",
+			version:   "latest",
+			mockSetup: func() {
+				mockStore.EXPECT().GetBlockAllVersionByName(gomock.Any(), gomock.Any()).Times(1).Return([]store.GetBlockAllVersionByNameRow{}, nil)
+			},
+			expectedBlock: nil,
+			expectedError: &rerr.RegistryError{Code: rerr.ErrDoesNotExists, Message: `block "Test Block" not found`},
 		},
 	}
 
