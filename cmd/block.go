@@ -27,13 +27,17 @@ func BlockCmd() *cobra.Command {
 }
 
 func resolveClayRegistryHost(flag string) (string, error) {
-	if flag == "" {
-		flag = os.Getenv("CLAY_REGISTRY_HOST")
+	host := strings.TrimSpace(flag)
+	if host == "" {
+		host = strings.TrimSpace(os.Getenv("CLAY_REGISTRY_HOST"))
 	}
-	if flag == "" {
+	if host == "" {
 		return "", errors.New("no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST")
 	}
-	return strings.TrimSuffix(flag, "/"), nil
+	if !strings.Contains(host, "://") {
+		host = "http://" + host
+	}
+	return strings.TrimSuffix(host, "/"), nil
 }
 
 func writePrettyJSON(v any) error {

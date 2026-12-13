@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -94,6 +95,7 @@ func assertIndentedJSON[T any](t *testing.T, out, indentMarker string, want T) {
 
 func assertRegistryHostEnvBehavior[T any](t *testing.T, baseArgs []string, wantRequest string, wantPayload T) {
 	t.Helper()
+	t.Setenv("CLAY_REGISTRY_HOST", "")
 
 	t.Run("uses CLAY_REGISTRY_HOST when flag is omitted", func(t *testing.T) {
 		rec, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
@@ -194,20 +196,35 @@ func assertRegistryHostEnvBehavior[T any](t *testing.T, baseArgs []string, wantR
 		assert.Equal(t, wantPayload, got)
 	})
 
-	t.Run("whitespace-only CLAY_REGISTRY_HOST fails registry URL validation like publish", func(t *testing.T) {
+	t.Run("whitespace-only CLAY_REGISTRY_HOST counts as unset", func(t *testing.T) {
 		t.Setenv("CLAY_REGISTRY_HOST", "   ")
 
 		out, err := runViaRoot(t, baseArgs...)
 
 		require.Error(t, err)
-		assert.NotContains(t, err.Error(), "no Clay registry URL given")
-		assert.Contains(t, err.Error(), "http://")
-		assert.Contains(t, err.Error(), "https://")
+		assert.Equal(t, "no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST", err.Error())
 		assert.Empty(t, out)
+	})
+
+	t.Run("adds http:// to a URL without a scheme", func(t *testing.T) {
+		rec, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
+			respondJSON(t, w, http.StatusOK, registry.RegistryResponse[T]{Data: wantPayload})
+		})
+
+		args := append(append([]string{}, baseArgs...), "--clay-registry", strings.TrimPrefix(server.URL, "http://")+"/")
+		out, err := runViaRoot(t, args...)
+
+		require.NoError(t, err)
+		assert.Equal(t, []string{wantRequest}, rec.snapshot())
+		var got T
+		require.NoError(t, json.Unmarshal([]byte(out), &got))
+		assert.Equal(t, wantPayload, got)
 	})
 }
 
 func TestResolveClayRegistryHost(t *testing.T) {
+	t.Setenv("CLAY_REGISTRY_HOST", "")
+
 	t.Run("flag wins over CLAY_REGISTRY_HOST and trims trailing slash", func(t *testing.T) {
 		t.Setenv("CLAY_REGISTRY_HOST", "https://env.example.com/")
 
@@ -243,6 +260,28 @@ func TestResolveClayRegistryHost(t *testing.T) {
 		require.Error(t, err)
 		assert.Equal(t, "no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST", err.Error())
 		assert.Empty(t, got)
+	})
+
+	t.Run("adds http:// when there is no scheme", func(t *testing.T) {
+		for _, in := range []string{"localhost:8089", "localhost:8089/", " localhost:8089 "} {
+			got, err := resolveClayRegistryHost(in)
+
+			require.NoError(t, err)
+			assert.Equal(t, "http://localhost:8089", got, in)
+		}
+	})
+
+	t.Run("keeps the scheme it is given", func(t *testing.T) {
+		for in, want := range map[string]string{
+			"http://localhost:8089/":    "http://localhost:8089",
+			"https://clay.example.com/": "https://clay.example.com",
+			"ftp://clay.example.com":    "ftp://clay.example.com",
+		} {
+			got, err := resolveClayRegistryHost(in)
+
+			require.NoError(t, err)
+			assert.Equal(t, want, got, in)
+		}
 	})
 }
 

@@ -66,7 +66,8 @@ for migration, testing, and `sqlc` code generation details.
 
 The CLI calls the registry's HTTP API under `/v1/blocks`. Point it at your
 instance with `--clay-registry` or the `CLAY_REGISTRY_HOST` environment
-variable (the flag wins when both are set).
+variable (the flag wins when both are set). A URL without a scheme, such as
+`localhost:8089`, gets `http://`.
 
 | Command | Purpose |
 |---------|---------|

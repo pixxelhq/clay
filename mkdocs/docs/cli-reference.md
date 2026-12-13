@@ -265,7 +265,7 @@ clay block list [flags]
 
 Without flags, `clay block list` shows the latest version of each block: the highest semantic version. `-v` is ignored without `-n`. Pass the version as the registry stores it, without a leading `v` (see [Publish](#publish)); `-v latest` shows the highest version.
 
-Both `clay block list` and `clay block describe` read `--clay-registry`, falling back to `CLAY_REGISTRY_HOST` when the flag is omitted (the flag wins when both are set).
+Both `clay block list` and `clay block describe` read `--clay-registry`, falling back to `CLAY_REGISTRY_HOST` when the flag is omitted (the flag wins when both are set). A URL without a scheme, such as `localhost:8089`, gets `http://`.
 
 ### Describe Block
 

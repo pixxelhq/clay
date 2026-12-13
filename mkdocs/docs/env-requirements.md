@@ -319,7 +319,7 @@ inside the block container). They mirror the corresponding command-line flags.
 
 ### `CLAY_REGISTRY_HOST`
 
-- **Purpose**: URL of the Clay block registry that the CLI talks to.
+- **Purpose**: URL of the Clay block registry that the CLI talks to. A URL without a scheme, such as `localhost:8089`, gets `http://`.
 - **Equivalent flag**: `--clay-registry`. The flag wins over the variable.
 - **Used by**: `clay publish`, `clay block list`, and `clay block describe`.
 
