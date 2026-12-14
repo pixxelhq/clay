@@ -8,6 +8,33 @@ Running a registry is optional — you can build and run Clay blocks without one
 When you do run one, the Clay CLI talks to it via `--clay-registry` or
 `CLAY_REGISTRY_HOST` (the flag wins when both are set).
 
+## Quick start with Docker Compose
+
+```bash
+docker compose -f registry/compose.yaml up
+```
+
+Run it from the root of the repository. It needs only Docker. It starts:
+
+- PostgreSQL, with its data in a Docker volume;
+- the Clay registry, built from `registry/Dockerfile`, on `http://localhost:8080`;
+  it runs the migrations when it starts;
+- a Docker registry on `localhost:5001`, for the images that `clay publish`
+  pushes.
+
+The database password and the ports are for local use only; the ports listen
+on `127.0.0.1` only. Then publish a block from its project folder:
+
+```bash
+clay publish --docker-registry localhost:5001 --clay-registry http://localhost:8080
+clay block list --clay-registry http://localhost:8080
+```
+
+`docker compose -f registry/compose.yaml down` stops it and keeps the data;
+add `-v` to delete the data too.
+
+The rest of this page is for running the registry from source.
+
 ## Prerequisites
 
 - **Go** 1.22 or later
