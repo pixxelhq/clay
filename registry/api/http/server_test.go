@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -61,7 +62,7 @@ func TestWaitForDatabaseConnectionErrorHasNoCredentials(t *testing.T) {
 	svr := newUnreachableDBServer(t)
 	require.NoError(t, svr.ConfigureStore())
 
-	err := svr.waitForDatabase(svr.db.Ping, time.Second)
+	err := svr.waitForDatabase(svr.db.PingContext, time.Second)
 	assertNoCredentials(t, err)
 	assert.EqualError(t, err, wantConnErr+" (gave up after 1s)")
 }
@@ -69,7 +70,7 @@ func TestWaitForDatabaseConnectionErrorHasNoCredentials(t *testing.T) {
 func TestWaitForDatabaseRetriesUntilTheDatabaseIsUp(t *testing.T) {
 	svr := newUnreachableDBServer(t)
 	attempts := 0
-	ping := func() error {
+	ping := func(context.Context) error {
 		attempts++
 		if attempts < 3 {
 			return errors.New("connection refused")
@@ -79,6 +80,18 @@ func TestWaitForDatabaseRetriesUntilTheDatabaseIsUp(t *testing.T) {
 
 	require.NoError(t, svr.waitForDatabase(ping, 10*time.Second))
 	assert.Equal(t, 3, attempts)
+}
+
+func TestWaitForDatabaseStopsAHangingPingAtTheTimeout(t *testing.T) {
+	svr := newUnreachableDBServer(t)
+	hangingPing := func(context.Context) error {
+		select {}
+	}
+
+	start := time.Now()
+	err := svr.waitForDatabase(hangingPing, 200*time.Millisecond)
+	assert.Less(t, time.Since(start), 2*time.Second)
+	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": timed out (gave up after 200ms)`)
 }
 
 func newWaitingServer(t *testing.T) *Server {

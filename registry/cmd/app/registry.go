@@ -20,8 +20,13 @@ func main() {
 	httpSvr := http.NewServer()
 	httpSvr.Init()
 
+	listener, err := httpSvr.Listen()
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	go func() {
-		errCh <- httpSvr.Start()
+		errCh <- httpSvr.Serve(listener)
 	}()
 	go func() {
 		if err := httpSvr.PrepareDatabase(); err != nil {

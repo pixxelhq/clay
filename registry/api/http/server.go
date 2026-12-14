@@ -69,7 +69,7 @@ func (svr *Server) Init() {
 }
 
 func (svr *Server) PrepareDatabase() error {
-	if err := svr.waitForDatabase(svr.db.Ping, databaseStartupTimeout); err != nil {
+	if err := svr.waitForDatabase(svr.db.PingContext, databaseStartupTimeout); err != nil {
 		return err
 	}
 	if err := svr.RunMigration(); err != nil {
@@ -109,27 +109,33 @@ func (svr *Server) dbConnError(err error) error {
 		reason = pqErr.Code.Name()
 	case errors.As(err, &opErr):
 		reason = opErr.Err.Error()
+	case errors.Is(err, context.DeadlineExceeded):
+		reason = "timed out"
 	}
 	return fmt.Errorf("cannot connect to database %q on host %q: %s", svr.Cfg.DBName, svr.Cfg.DBHost, reason)
 }
 
-// sql.Open does not connect, so this works before the database is up.
+// A pq.Connector does not connect yet, so this works before the database is
+// up, and unlike sql.Open it lets a ping's context cut off a dial that hangs.
 func (svr *Server) ConfigureStore() error {
-	conn, err := sql.Open("postgres", svr.dsn())
+	connector, err := pq.NewConnector(svr.dsn())
 	if err != nil {
 		return svr.dbConnError(err)
 	}
+	conn := sql.OpenDB(connector)
 
 	svr.db = conn
 	svr.Store = store.NewStore(conn)
 	return nil
 }
 
-func (svr *Server) waitForDatabase(ping func() error, timeout time.Duration) error {
-	deadline := time.Now().Add(timeout)
+func (svr *Server) waitForDatabase(ping func(context.Context) error, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
 	delay := 500 * time.Millisecond
 	for attempt := 1; ; attempt++ {
-		err := ping()
+		err := pingWithin(ctx, ping)
 		if err == nil {
 			return nil
 		}
@@ -140,6 +146,19 @@ func (svr *Server) waitForDatabase(ping func() error, timeout time.Duration) err
 		log.Errorf("%v; retry %d in %s", connErr, attempt, delay)
 		time.Sleep(delay)
 		delay = min(delay*2, 5*time.Second)
+	}
+}
+
+// lib/pq answers a context that ends by asking the server to cancel, so a
+// ping to a database that does not answer would block past the deadline.
+func pingWithin(ctx context.Context, ping func(context.Context) error) error {
+	result := make(chan error, 1)
+	go func() { result <- ping(ctx) }()
+	select {
+	case err := <-result:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -220,7 +239,7 @@ func (svr *Server) databaseAvailable(ctx context.Context) bool {
 	}
 	ctx, cancel := context.WithTimeout(ctx, healthCheckTimeout)
 	defer cancel()
-	return svr.db.PingContext(ctx) == nil
+	return pingWithin(ctx, svr.db.PingContext) == nil
 }
 
 func (svr *Server) requireDatabaseReady(ctx *gin.Context) {
@@ -233,6 +252,10 @@ func (svr *Server) requireDatabaseReady(ctx *gin.Context) {
 	ctx.Next()
 }
 
-func (svr *Server) Start() error {
-	return svr.Router.Run(fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
+func (svr *Server) Listen() (net.Listener, error) {
+	return net.Listen("tcp", fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
+}
+
+func (svr *Server) Serve(listener net.Listener) error {
+	return svr.Router.RunListener(listener)
 }
