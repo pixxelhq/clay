@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -24,24 +25,25 @@ func runLocal(projectDir string, cfg *config.Config, positional []string) error 
 	if err != nil {
 		return err
 	}
-	// Inputs are copied to a folder of this run, so that runs at the same time
-	// or by other users never share one. The image has its own /tmp.
-	inputsDir, err := os.MkdirTemp("", "clay-local-inputs-")
+	// Inputs and outputs go to a folder of this run, so that runs at the same
+	// time or by other users never share one. The image has its own /tmp.
+	runDir, err := os.MkdirTemp("", "clay-local-run-")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(inputsDir)
-	env := append([]string{
-		"LOCAL_ARTIFACT_DOWNLOAD_PATH=" + filepath.Join(inputsDir, "downloaded"),
-		"REMOTE_INPUT_PATH=" + filepath.Join(inputsDir, "remote"),
-	}, envVars...)
+	defer os.RemoveAll(runDir)
+	// Ctrl-C reaches python too, which stops the block; clay waits for it so
+	// that the run folder is removed.
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	defer signal.Stop(interrupts)
 	absOutputDir := ""
 	if outputDir != "" {
 		if absOutputDir, err = filepath.Abs(outputDir); err != nil {
 			return err
 		}
-		env = append(env, "REMOTE_OUTPUT_PATH="+absOutputDir, "OUTPUT_JSON_PATH="+absOutputDir)
 	}
+	env := localRunEnv(runDir, absOutputDir, envVars)
 	cmd, err := localCommand(projectDir, cfg, append(positional, blockInputs.args...), env)
 	if err != nil {
 		return err
@@ -64,6 +66,21 @@ func runLocal(projectDir string, cfg *config.Config, positional []string) error 
 		return nil
 	}
 	return docker.WriteOutputsJSON(absOutputDir, stdout.Bytes(), "the Python environment may have an earlier clay runtime; run 'pip install --upgrade pixxel-clay'")
+}
+
+// localRunEnv puts inputs and outputs in runDir, or outputs in outputDir when
+// it is set. The --env values come last, so they win, as in an image run.
+func localRunEnv(runDir, outputDir string, envVars []string) []string {
+	if outputDir == "" {
+		outputDir = filepath.Join(runDir, "outputs")
+	}
+	env := []string{
+		"LOCAL_ARTIFACT_DOWNLOAD_PATH=" + filepath.Join(runDir, "downloaded"),
+		"REMOTE_INPUT_PATH=" + filepath.Join(runDir, "remote"),
+		"REMOTE_OUTPUT_PATH=" + outputDir,
+		"OUTPUT_JSON_PATH=" + outputDir,
+	}
+	return append(env, envVars...)
 }
 
 // localCommand is `python3 entry.py <args>` in the block's package folder,

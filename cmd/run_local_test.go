@@ -116,6 +116,49 @@ func TestLocalCommand_RunsEntryPyInThePackageFolderWithoutCallbacks(t *testing.T
 	assert.Contains(t, cmd.Env, "EXTRA=1")
 }
 
+func TestLocalRunEnv_PutsOutputsInTheRunFolder(t *testing.T) {
+	env := localRunEnv("/run", "", nil)
+
+	assert.Equal(t, []string{
+		"LOCAL_ARTIFACT_DOWNLOAD_PATH=" + filepath.Join("/run", "downloaded"),
+		"REMOTE_INPUT_PATH=" + filepath.Join("/run", "remote"),
+		"REMOTE_OUTPUT_PATH=" + filepath.Join("/run", "outputs"),
+		"OUTPUT_JSON_PATH=" + filepath.Join("/run", "outputs"),
+	}, env)
+}
+
+func TestLocalRunEnv_PutsOutputsInTheOutputDir(t *testing.T) {
+	env := localRunEnv("/run", "/out", nil)
+
+	assert.Contains(t, env, "REMOTE_OUTPUT_PATH=/out")
+	assert.Contains(t, env, "OUTPUT_JSON_PATH=/out")
+}
+
+func TestLocalRunEnv_UserEnvWinsOverTheOutputDir(t *testing.T) {
+	dir := fakeLocalProject(t)
+	cfg, err := config.GetConfig(dir)
+	require.NoError(t, err)
+	env := localRunEnv("/run", "/out", []string{"REMOTE_OUTPUT_PATH=s3://bucket/run"})
+
+	cmd, err := localCommand(dir, cfg, nil, env)
+	require.NoError(t, err)
+
+	assert.Equal(t, "s3://bucket/run", lastEnvValue(cmd.Env, "REMOTE_OUTPUT_PATH"))
+	assert.Equal(t, "/out", lastEnvValue(cmd.Env, "OUTPUT_JSON_PATH"))
+}
+
+// lastEnvValue is the value that the process gets: exec.Cmd keeps the last
+// value of a key that comes more than once.
+func lastEnvValue(env []string, key string) string {
+	value := ""
+	for _, entry := range env {
+		if name, val, _ := strings.Cut(entry, "="); name == key {
+			value = val
+		}
+	}
+	return value
+}
+
 func TestLocalRunError_AMissingModuleGivesAHint(t *testing.T) {
 	dir := fakeLocalProject(t)
 	cfg, err := config.GetConfig(dir)
