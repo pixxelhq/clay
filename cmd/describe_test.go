@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/pixxelhq/clay/pkg/registry"
@@ -184,6 +185,27 @@ func TestDescribeBlock_NotFound(t *testing.T) {
 			require.Error(t, err)
 			assert.Equal(t, tc.wantErr, err.Error())
 			assert.ErrorIs(t, err, registry.ErrNotFound)
+			assert.Empty(t, out)
+		})
+	}
+}
+
+func TestBlockLookups_A404WithoutARegistryErrorIsNotFromARegistry(t *testing.T) {
+	for _, args := range [][]string{
+		{"block", "list", "-n", "ndvi"},
+		{"block", "describe", "ndvi"},
+		{"block", "describe", "ndvi", "-v", "0.0.1"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			_, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
+				respondJSON(t, w, http.StatusNotFound, map[string]string{"message": "Not Found"})
+			})
+
+			out, err := runViaRoot(t, append(args, "--clay-registry", server.URL)...)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "is not from a Clay registry (HTTP 404)")
+			assert.NotErrorIs(t, err, registry.ErrNotFound)
 			assert.Empty(t, out)
 		})
 	}

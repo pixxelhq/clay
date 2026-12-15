@@ -13,6 +13,8 @@ import (
 var (
 	ErrAlreadyExists = errors.New("block_already_exists")
 	ErrNotFound      = errors.New("not found")
+
+	errNoRegistryError = errors.New("no registry error in the response")
 )
 
 // Registry is a client for the Clay block registry HTTP API.
@@ -177,6 +179,9 @@ func (r *Registry) GetBlockByName(name string) (Blocks, error) {
 		return nil, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
+		return nil, notARegistryError(url, resp.StatusCode, errNoRegistryError)
+	}
 	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode == http.StatusOK && len(respData.Data) == 0) {
 		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
 	}
@@ -211,6 +216,9 @@ func (r *Registry) GetBlockByNameAndVersion(name, version string) (*Block, error
 		return nil, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
+		return nil, notARegistryError(url, resp.StatusCode, errNoRegistryError)
+	}
 	if resp.StatusCode == http.StatusNotFound && version == "latest" {
 		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
 	}
@@ -247,7 +255,7 @@ func (r *Registry) VersionExists(name, version string) (bool, error) {
 	case http.StatusNotFound:
 		var notFound RegistryResponse[any]
 		if err := json.NewDecoder(resp.Body).Decode(&notFound); err != nil || notFound.Error == "" {
-			return false, notARegistryError(url, resp.StatusCode, errors.New("no registry error in the response"))
+			return false, notARegistryError(url, resp.StatusCode, errNoRegistryError)
 		}
 		return false, nil
 	}
