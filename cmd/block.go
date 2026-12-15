@@ -48,7 +48,7 @@ func isLoopbackWithoutScheme(host string) bool {
 		return false
 	}
 	name := u.Hostname()
-	if name == "localhost" {
+	if strings.EqualFold(name, "localhost") {
 		return true
 	}
 	ip := net.ParseIP(name)

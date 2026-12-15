@@ -277,6 +277,8 @@ func TestResolveClayRegistryHost(t *testing.T) {
 			"localhost:8089/":  "http://localhost:8089",
 			" localhost:8089 ": "http://localhost:8089",
 			"localhost":        "http://localhost",
+			"LOCALHOST:8089":   "http://LOCALHOST:8089",
+			"Localhost:8089":   "http://Localhost:8089",
 			"127.0.0.1:8089":   "http://127.0.0.1:8089",
 			"[::1]:8089":       "http://[::1]:8089",
 		} {
