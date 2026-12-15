@@ -108,7 +108,7 @@ jobs:
           clay block describe my-block --clay-registry http://localhost:8080
       - name: Show the registry logs
         if: failure()
-        run: docker compose -f registry/compose.yaml logs registry
+        run: docker compose -f registry/compose.yaml logs
 
   ci-python-test:
     runs-on: ubuntu-22.04
