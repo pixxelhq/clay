@@ -135,7 +135,9 @@ func (svr *Server) waitForDatabase(ping func(context.Context) error, timeout tim
 	deadline, _ := ctx.Deadline()
 	delay := 500 * time.Millisecond
 	for attempt := 1; ; attempt++ {
-		err := pingWithin(ctx, ping)
+		attemptCtx, cancelAttempt := context.WithTimeout(ctx, healthCheckTimeout)
+		err := pingWithin(attemptCtx, ping)
+		cancelAttempt()
 		if err == nil {
 			return nil
 		}

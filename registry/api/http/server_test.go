@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -94,6 +95,23 @@ func TestWaitForDatabaseStopsAHangingPingAtTheTimeout(t *testing.T) {
 	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": timed out (gave up after 200ms)`)
 }
 
+func TestWaitForDatabaseRetriesAfterAHangingPing(t *testing.T) {
+	svr := newUnreachableDBServer(t)
+	var pings atomic.Int32
+	hangThenAnswer := func(ctx context.Context) error {
+		if pings.Add(1) == 1 {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		return nil
+	}
+
+	err := svr.waitForDatabase(hangThenAnswer, 2*healthCheckTimeout)
+
+	require.NoError(t, err)
+	assert.Equal(t, int32(2), pings.Load())
+}
+
 func newWaitingServer(t *testing.T) *Server {
 	t.Helper()
 	svr := NewServer()
@@ -138,6 +156,8 @@ func TestBlockEndpointsAreUnavailableWhileWaitingForTheDatabase(t *testing.T) {
 
 func TestServerRunsInReleaseModeByDefault(t *testing.T) {
 	t.Setenv(gin.EnvGinMode, "")
+	prev := gin.Mode()
+	t.Cleanup(func() { gin.SetMode(prev) })
 	NewServer()
 	assert.Equal(t, gin.ReleaseMode, gin.Mode())
 }
