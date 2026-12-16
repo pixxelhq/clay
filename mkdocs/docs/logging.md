@@ -58,7 +58,7 @@ The fields always come in this order. If you log with `exc_info`, the JSON objec
 
 ## Where Logs Go
 
-The logger writes to standard output. In a generated project, `entry.py` calls `clay.Run`, which creates the runner's logger with level `DEBUG`. `entry.py` passes the block class name as `name`, so the block reuses the runner's logger: `DEBUG` messages from your block are shown, and so are the runner's `DEBUG` lines, such as each callback payload.
+The logger writes to standard error, so that standard output carries only the outputs of a run. While `clay.Run` runs the block, anything the block prints also goes to standard error. In a generated project, `entry.py` calls `clay.Run`, which creates the runner's logger with level `DEBUG`. `entry.py` passes the block class name as `name`, so the block reuses the runner's logger: `DEBUG` messages from your block are shown, and so are the runner's `DEBUG` lines, such as each callback payload.
 
 When the block is created, the log shows this `WARNING` line. It is expected, and comes from the block reusing the runner's logger:
 
@@ -113,7 +113,7 @@ Every value returned from `postprocess` must be a datatype, such as `datatypes.R
 
 ## Creating Custom Loggers
 
-You can create additional loggers using `ClayLogger`. It writes JSON lines to standard output, like `self.logger`. If a logger with the same name already exists, `ClayLogger` returns it unchanged, ignores `level`, and logs `Using existing logger without re-initialising.`
+You can create additional loggers using `ClayLogger`. It writes JSON lines to standard error, like `self.logger`. If a logger with the same name already exists, `ClayLogger` returns it unchanged, ignores `level`, and logs `Using existing logger without re-initialising.`
 
 ```python
 import logging

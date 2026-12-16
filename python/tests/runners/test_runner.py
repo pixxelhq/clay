@@ -736,7 +736,9 @@ class TestRunFlagPrecedence(unittest.TestCase):
     def _run_kwargs(self, process_args, **kwargs):
         from clay import run as run_mod
         with mock.patch.object(run_mod, "JobRunner") as runner, \
-                mock.patch("sys.argv", ["block.py"] + process_args):
+                mock.patch("sys.argv", ["block.py"] + process_args), \
+                contextlib.redirect_stdout(io.StringIO()):
+            runner.return_value.start.return_value = {}
             run_mod.Run(BlockWrapper, "block", DUMMY_SPEC_PATH, **kwargs)
         return runner.call_args.kwargs
 

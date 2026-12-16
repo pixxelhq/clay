@@ -5,11 +5,13 @@ import (
 	"context"
 	_ "embed"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -160,7 +162,9 @@ func Build(buildtag, dockerfilePath string, bf BuildFlags) error {
 
 // runDocker streams the command's output and names the command if it fails.
 func runDocker(cmd *exec.Cmd, name string) error {
-	cmd.Stdout = os.Stdout
+	if cmd.Stdout == nil {
+		cmd.Stdout = os.Stdout
+	}
 	cmd.Stderr = os.Stderr
 	return commandError(name, cmd.Run(), "the "+name+" output above shows the cause")
 }
@@ -292,10 +296,16 @@ type RunOptions struct {
 	Mounts []Mount
 	// Stdin connects the terminal's stdin to the container.
 	Stdin bool
+	// OutputDir, when set, gets a copy of the block's output folder and an
+	// outputs.json with the outputs that the block prints on stdout.
+	OutputDir string
 }
 
+// ContainerOutputDir is where the block writes its outputs by default.
+const ContainerOutputDir = "/tmp/clay/outputs"
+
 func Run(image string, args []string, opts RunOptions, cfg *config.Config) error {
-	fmt.Printf("🧐 Searching image %s \n", image)
+	fmt.Fprintf(os.Stderr, "🧐 Searching image %s \n", image)
 	err := ImageExists(image)
 	if errors.Is(err, ErrDoesNotExists) {
 		return fmt.Errorf("image %s does not exist\nhint: build it with 'clay build', or pull it with 'docker pull'", image)
@@ -304,16 +314,38 @@ func Run(image string, args []string, opts RunOptions, cfg *config.Config) error
 		return fmt.Errorf("failed to look up image %s: %w\nhint: check that you can run 'docker images'", image, err)
 	}
 
-	runArgs := buildDockerRunArgs(image, opts, cfg)
-	runCmd := exec.Command("docker", append(runArgs, args...)...)
+	container := ""
+	if opts.OutputDir != "" {
+		container = fmt.Sprintf("clay-run-%d", time.Now().UnixNano())
+		defer removeContainer(container)
+		// Ctrl-C reaches docker run too, which stops the container; clay waits
+		// for it so that the container is removed.
+		interrupts := make(chan os.Signal, 1)
+		signal.Notify(interrupts, os.Interrupt)
+		defer signal.Stop(interrupts)
+	}
+
+	runCmd := exec.Command("docker", append(buildDockerRunArgs(image, container, opts, cfg), args...)...)
 	if opts.Stdin {
 		runCmd.Stdin = os.Stdin
 	}
-	return runDocker(runCmd, "docker run")
+	var outputs bytes.Buffer
+	if container != "" {
+		runCmd.Stdout = io.MultiWriter(os.Stdout, &outputs)
+	}
+	if err := runDocker(runCmd, "docker run"); err != nil || container == "" {
+		return err
+	}
+	return saveOutputs(container, containerOutputDirs(opts.Env), opts.OutputDir, outputs.Bytes())
 }
 
-func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []string {
+// buildDockerRunArgs names the container when the outputs are copied out
+// after the run; otherwise Docker removes it when it stops.
+func buildDockerRunArgs(image, container string, opts RunOptions, cfg *config.Config) []string {
 	args := []string{"run", "--rm"}
+	if container != "" {
+		args = []string{"run", "--name", container}
+	}
 	if opts.Stdin {
 		args = append(args, "-i")
 	}
@@ -328,4 +360,93 @@ func buildDockerRunArgs(image string, opts RunOptions, cfg *config.Config) []str
 	}
 
 	return append(args, image)
+}
+
+// saveOutputs writes outputs.json and copies the block's output folders. A
+// block without output files has no folder, so there is nothing to copy.
+func saveOutputs(container string, containerDirs []string, dir string, stdout []byte) error {
+	outputsJSON, err := outputsObject(stdout)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("failed to create --output-dir: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "outputs.json"), outputsJSON, 0o644); err != nil {
+		return err
+	}
+	for _, containerDir := range containerDirs {
+		if err := copyFromContainer(container, containerDir, dir); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyFromContainer(container, containerDir, dir string) error {
+	var stderr bytes.Buffer
+	cp := exec.Command("docker", "cp", container+":"+containerDir+"/.", dir)
+	cp.Stdout = io.Discard
+	cp.Stderr = &stderr
+	err := cp.Run()
+	if err == nil || strings.Contains(stderr.String(), "Could not find the file") {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", commandError("docker cp", err, ""), strings.TrimSpace(stderr.String()))
+}
+
+// containerOutputDirs are the folders the runtime writes to: each output's
+// spec.json under OUTPUT_JSON_PATH and its files under REMOTE_OUTPUT_PATH.
+// Files uploaded to a URI such as s3:// are not copied.
+func containerOutputDirs(env []string) []string {
+	specDir := envValue(env, "OUTPUT_JSON_PATH", ContainerOutputDir)
+	filesDir := envValue(env, "REMOTE_OUTPUT_PATH", ContainerOutputDir)
+	if strings.Contains(filesDir, "://") || filesDir == specDir {
+		return []string{specDir}
+	}
+	return []string{specDir, filesDir}
+}
+
+// envValue is the value of the last -e key=value flag for key. A flag
+// without a value gives the fallback, so the copy never starts at "/".
+func envValue(env []string, key, fallback string) string {
+	value := fallback
+	for _, entry := range env {
+		if name, val, _ := strings.Cut(entry, "="); name == key && val != "" {
+			value = val
+		}
+	}
+	return value
+}
+
+// lastLine is the JSON object that the block prints last on stdout, without
+// lines that an older entry.py prints before it.
+func lastLine(stdout []byte) []byte {
+	lines := bytes.Split(bytes.TrimSpace(stdout), []byte("\n"))
+	return append(lines[len(lines)-1], '\n')
+}
+
+// outputsObject is the outputs JSON object from the last stdout line. An
+// image built with an earlier runtime prints log records on stdout instead.
+func outputsObject(stdout []byte) ([]byte, error) {
+	line := lastLine(stdout)
+	var outputs map[string]json.RawMessage
+	if json.Unmarshal(line, &outputs) != nil || isLogRecord(outputs) {
+		return nil, errors.New("the block printed no outputs JSON on stdout\nhint: the image may have an earlier clay runtime; rebuild it with 'clay build'")
+	}
+	return line, nil
+}
+
+// isLogRecord matches the JSON log lines that earlier runtimes write to stdout.
+func isLogRecord(object map[string]json.RawMessage) bool {
+	for _, key := range []string{"level", "timestamp", "logger", "loc", "message"} {
+		if _, ok := object[key]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func removeContainer(container string) {
+	_ = exec.Command("docker", "rm", "--force", container).Run()
 }

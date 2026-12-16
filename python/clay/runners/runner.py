@@ -23,6 +23,7 @@ from clay.inputs import (
     resolve_inputs,
 )
 from clay.logger import ClayLogger
+from clay.outputs import plain_outputs
 from clay.storage.fs import create_provider, process_input_list, process_output_list, process_spec_files
 from clay.utils import get_current_utc_time_iso, yaml_to_namespace
 
@@ -379,7 +380,16 @@ class JobRunner(BaseRunner):
             logger=self._logger,
         )
 
-    def start(self, **kwargs: Any) -> None:
+    def _plain_outputs(self) -> Dict[str, Any]:
+        outputs = [output.DATA for output in self._inference_output]
+        try:
+            return plain_outputs(outputs, self._params.expected_outputs)
+        except ValueError as exc:
+            self._logger.warning("printing the outputs as text: %s", exc)
+            return {output.name: output.value for output in outputs}
+
+    def start(self, **kwargs: Any) -> Dict[str, Any]:
+        """Run the block one time and return the value of each output by name."""
         self._logger.info("🎬 starting clay job runner version: %s", clay_version.__VERSION__)
         self._start_time = get_current_utc_time_iso()
 
@@ -423,6 +433,7 @@ class JobRunner(BaseRunner):
                 output_obj.set_value(output_dict[output_obj.get_name()].get_value())
             self.success()
             self._create_output_json_files()
+            return self._plain_outputs()
 
         except Exception as exc:
             self._logger.error(exc)
