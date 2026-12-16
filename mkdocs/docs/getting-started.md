@@ -265,6 +265,14 @@ Build and test the block locally.
 
     This runs the block in your virtual environment with the inputs in `tests/sample_block_inputs.json`. `pytest` runs the same test. It uses the same defaults as the image, so it writes inputs and outputs under `/tmp` and logs `Error sending callback` lines (see the note below).
 
+* **Run without Docker, with your inputs**
+
+    ```shell
+    clay run --local --input input1=starting-point --input input2=5
+    ```
+
+    This runs the block's `entry.py` in your virtual environment, as the image does, and prints the outputs as JSON on stdout: `{"output1": 25}`. It sends no callbacks. See [CLI Reference](cli-reference.md#run-without-docker).
+
 * **Run Locally**
 
     ```shell

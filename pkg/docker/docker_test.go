@@ -448,6 +448,13 @@ func TestSaveOutputs_FailsWithoutAnOutputsObject(t *testing.T) {
 	}
 }
 
+func TestWriteOutputsJSON_FailsWithTheGivenHint(t *testing.T) {
+	err := WriteOutputsJSON(t.TempDir(), []byte("from C printf\n"), "upgrade pixxel-clay")
+
+	require.Error(t, err)
+	assert.Equal(t, "the block printed no outputs JSON on stdout\nhint: upgrade pixxel-clay", err.Error())
+}
+
 func TestContainerOutputDirs_FollowTheOutputPathEnvVars(t *testing.T) {
 	for name, tc := range map[string]struct {
 		env  []string

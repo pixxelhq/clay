@@ -42,7 +42,7 @@ func init() {
 	RootCmd.AddCommand(buildDockerImageCmd())
 	RootCmd.AddCommand(printDockerfileCmd())
 	RootCmd.AddCommand(pushToDockerRegistryCmd())
-	RootCmd.AddCommand(runDockerImageCmd())
+	RootCmd.AddCommand(runCmd())
 	RootCmd.AddCommand(publishBlockToRegistryCmd())
 	RootCmd.AddCommand(BlockCmd())
 	addHelpHintToArgErrors(RootCmd)

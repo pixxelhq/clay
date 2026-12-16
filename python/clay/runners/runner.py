@@ -11,7 +11,7 @@ import jq
 import datatypes
 from clay import __version__ as clay_version
 from clay import utils
-from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback
+from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback, NoCallback
 from clay.core import BaseRunner, BlockWrapper
 from clay.exceptions import FailedExecutionException
 from clay.inputs import (
@@ -183,13 +183,15 @@ class JobRunner(BaseRunner):
         self._running_locally: bool = running_locally
         self._block_args: Dict[str, Any] = block_args
         self._block: BlockWrapper
-        self._callback_handler: CallbackInterface = HTTPCallback(
-            callback_endpoint=self._params.get_callback_endpoint(),
-            headers=self._params.get_callback_headers(),
-            retry_total=3,
-            retry_backoff_factor=0.2,
-            retry_status_forcelist=[500, 502, 503, 504],
-        )
+        self._callback_handler: CallbackInterface = NoCallback()
+        if self._params.get_callback_endpoint():
+            self._callback_handler = HTTPCallback(
+                callback_endpoint=self._params.get_callback_endpoint(),
+                headers=self._params.get_callback_headers(),
+                retry_total=3,
+                retry_backoff_factor=0.2,
+                retry_status_forcelist=[500, 502, 503, 504],
+            )
         self._start_time: str
         self._inference_output: List[datatypes.DataWrapper] = []
         self._current_progress: float = 0.0
