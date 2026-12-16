@@ -18,6 +18,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `"25"`. It reads `clay.yaml` and its defaults, and needs no environment
   variables, callback server, storage or network. `BlockWrapper(config=...)`
   also accepts the specification as a dict.
+- `clay block list` and `clay block describe` fall back to `CLAY_REGISTRY_HOST`
+  when `--clay-registry` is omitted or empty (with the flag taking precedence),
+  and their `--help` text and docs match.
 - `clay run --input text="I love it" --input scale=1` sets inputs by name;
   `format` and `type` come from `clay.yaml` in the image. `name.field=value`
   sets a nested field, such as `input1.properties.bands=["B4","B3","B2"]`,
@@ -64,18 +67,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay run` and `clay push` check that the image exists with
   `docker image inspect` instead of piping `docker images` into `grep`, so
   they work on Windows, which has no `grep`.
+- `clay block list --version` and `clay block describe --version` now return
+  `json.MarshalIndent` errors instead of printing and ignoring them.
 - The README, docs, `CLAUDE.md` and `clay build --help` describe only commands
   and features that exist: the job runner (there is no HTTP runner), the
   GoReleaser download names, and `clay block list` instead of
   `clay list block`. MinIO works through `AWS_ENDPOINT_URL`; `clay block
   assets` accepts AWS S3 URLs only.
+- The README Quickstart ends with `clay run`, and CI runs the Quickstart on
+  each pull request.
 - The CLI reference and getting-started guide list `clay run --input` and
   `--input-uri`, `clay publish --catalog-url`, and which publish flags are
   required, and describe `clay block assets upload-catalog` as it works: it
   uploads to `<url>/<key>/<filename>` and leaves your `catalog.yaml` unchanged.
-- `clay block list --help` and `clay block describe --help` no longer say that
-  `--clay-registry` can be set with `CLAY_REGISTRY_HOST`; these commands do not
-  read it.
 - `pixxel-clay` requires `boto3>=1.28.0`, the first version that reads
   `AWS_ENDPOINT_URL`.
 - The code samples in the progress, logging, I/O, tutorial and FAQ pages run
@@ -93,17 +97,19 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `default` must be text; vector inputs take an `s3://` URI or GeoJSON text,
   not a local path; a block with no inputs needs `--input '[]'`; and errors in
   `setup` or the input download send no callback.
-- The docs say that only `clay publish` reads `CLAY_REGISTRY_HOST`, that the
-  registry stores versions in full `MAJOR.MINOR.PATCH` form without a leading
-  `v` (`1.2` becomes `1.2.0`), and how that affects the
-  publish check and `clay block describe -v`. They no longer mention planned
-  features.
+- The docs say that the registry stores versions in full `MAJOR.MINOR.PATCH`
+  form without a leading `v` (`1.2` becomes `1.2.0`), and how that affects
+  the publish check and `clay block describe -v`. They no longer mention
+  planned features.
 - `clay push` no longer sends an image without a registry, such as the
   default `<name>:<version>`, to `docker.io/library`, where the push always
   failed. It now stops with an error that says how to name the registry.
 - A trailing `/` in `--docker-registry` or `CLAY_DOCKER_REGISTRY` is ignored,
   so `clay push` and `clay publish` no longer fail with "invalid reference
   format".
+- A trailing `/` in `--clay-registry` or `CLAY_REGISTRY_HOST` is ignored, so
+  `clay publish`, `clay block list`, and `clay block describe` no longer send
+  double slashes such as `//v1/blocks`.
 - Errors print once, as `error:` followed by a `hint:` line when Clay can
   tell what to do next. Docker output is still shown in full. A failed Docker
   command names the command and its exit code, for example
