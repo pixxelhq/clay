@@ -327,14 +327,15 @@ func TestMountOption_QuotesAPathWithAComma(t *testing.T) {
 	assert.Equal(t, `type=bind,"source=/data/scene,v2.tif","target=/clay/host/0/scene,v2.tif",readonly`, m.option())
 }
 
-func TestBuildDockerRunArgs_EnvAndReadOnlyMounts(t *testing.T) {
+func TestBuildDockerRunArgs_StdinEnvAndReadOnlyMounts(t *testing.T) {
 	args := buildDockerRunArgs("demo:test", RunOptions{
 		Env:    []string{"A=1"},
 		Mounts: []Mount{{Source: "/home/me/in.json", Target: "/clay/host/0/in.json"}},
+		Stdin:  true,
 	}, &config.Config{})
 
 	assert.Equal(t, []string{
-		"run", "--rm", "-e", "A=1",
+		"run", "--rm", "-i", "-e", "A=1",
 		"--mount", "type=bind,source=/home/me/in.json,target=/clay/host/0/in.json,readonly",
 		"demo:test",
 	}, args)

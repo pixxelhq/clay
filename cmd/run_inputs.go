@@ -19,9 +19,10 @@ const hostFilesDir = "/clay/host"
 type runInputs struct {
 	args   []string
 	mounts []docker.Mount
+	stdin  bool
 }
 
-func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
+func newRunInputs(inputs []string, inputFile, inputURI string) (*runInputs, error) {
 	r := &runInputs{}
 	for _, input := range inputs {
 		if input == "" {
@@ -33,8 +34,19 @@ func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
 		}
 		r.args = append(r.args, "--input", value)
 	}
+	if inputFile != "" {
+		file, err := r.inputFileValue(inputFile)
+		if err != nil {
+			return nil, err
+		}
+		r.args = append(r.args, "--input-file", file)
+	}
 	if inputURI != "" {
-		r.args = append(r.args, "--input-uri", inputURI)
+		uri, err := r.inputFileValue(inputURI)
+		if err != nil {
+			return nil, err
+		}
+		r.args = append(r.args, "--input-uri", uri)
 	}
 	return r, nil
 }
@@ -56,6 +68,16 @@ func (r *runInputs) inputValue(input string) (string, error) {
 		return name + "=" + target, err
 	}
 	return input, nil
+}
+
+func (r *runInputs) inputFileValue(file string) (string, error) {
+	if file == "-" {
+		r.stdin = true
+	}
+	if !isLocalFile(file) {
+		return file, nil
+	}
+	return r.mount(file)
 }
 
 func (r *runInputs) mount(hostPath string) (string, error) {
@@ -92,4 +114,9 @@ func isLocalFile(file string) bool {
 func isInputJSON(input string) bool {
 	trimmed := strings.TrimSpace(input)
 	return strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "{")
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }

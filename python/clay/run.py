@@ -38,9 +38,10 @@ def _parse_input_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespac
              "Input JSON, a list or an object, is also accepted",
     )
     parser.add_argument(
-        "--input-uri", dest="input_uri", default=None, metavar="URI",
-        help="read the input list from a URI such as s3://bucket/in.json",
+        "--input-file", dest="input_file", default=None, metavar="PATH|URI|-",
+        help="read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin",
     )
+    parser.add_argument("--input-uri", dest="input_uri", default=None, metavar="URI", help="the same as --input-file")
     return parser.parse_args(argv)
 
 
@@ -81,9 +82,9 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             a Jupyter kernel or a test runner passes `[]`.
 
     Resolution order of the input document, first one set wins:
-        `--input-uri` → `--input <JSON>` → `input_uri` → `input_json`
-        → `INPUT_JSON_URI` → `INPUT_JSON` → `[{}]`. `--input-uri`, `--input <JSON>` or an
-        empty `--input` discards both function arguments, so they can never outrank a CLI flag.
+        `--input-file` / `--input-uri` → `--input <JSON>` → `input_uri` → `input_json`
+        → `INPUT_JSON_URI` → `INPUT_JSON` → `[{}]`. `--input-file`, `--input-uri`, `--input <JSON>`
+        or an empty `--input` discards both function arguments, so they can never outrank a CLI flag.
         `--input name=value` flags are applied on top of the document.
 
     An input that is given as `""`, or left out when `preprocess()` takes it, gets its
@@ -101,10 +102,17 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
 
     cli_args = _parse_input_args(argv)
     try:
+        if cli_args.input_file and cli_args.input_uri:
+            raise InputError(["--input-file and --input-uri cannot be combined"])
         document, assignments = _split_inputs(cli_args.inputs)
-        replaces_document = len(assignments) < len(cli_args.inputs) or cli_args.input_uri is not None
+        input_file = None
+        replaces_document = (
+            len(assignments) < len(cli_args.inputs)
+            or cli_args.input_file is not None
+            or cli_args.input_uri is not None
+        )
         if replaces_document:
-            input_json, input_uri = document, cli_args.input_uri
+            input_json, input_uri, input_file = document, cli_args.input_uri, cli_args.input_file
 
         runner = JobRunner(
             block_name=name,
@@ -113,6 +121,7 @@ def Run(block: Type[BlockWrapper], name: str, cfg_path: str,
             cfg_path=cfg_path,
             input_json=input_json,
             input_uri=input_uri,
+            input_file=input_file,
             input_assignments=assignments,
         )
         return runner.start()

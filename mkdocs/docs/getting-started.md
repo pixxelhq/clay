@@ -268,7 +268,7 @@ Build and test the block locally.
 * **Run Locally**
 
     ```shell
-    clay run --input "$(cat tests/sample_block_inputs.json)"
+    clay run --input-file tests/sample_block_inputs.json
     ```
 
     Or set each input with `--input name=value`, for example `clay run --input input1=starting-point --input input2=5`. Run it in the project folder: `clay run` reads `clay.yaml`. Without an image name, it runs `<name>:<version>` from `clay.yaml`, the image that `clay build` made.

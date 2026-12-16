@@ -36,7 +36,7 @@ python tests/test_block.py
 
 ```shell
 clay build
-clay run {{.Slug}}:v0.0.1 --input "$(cat tests/sample_block_inputs.json)"
+clay run {{.Slug}}:v0.0.1 --input-file tests/sample_block_inputs.json
 ```
 
 Or set each input:

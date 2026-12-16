@@ -23,6 +23,7 @@ var (
 	platform       []string
 	envVars        []string
 	inputs         []string
+	inputFile      string
 	inputURI       string
 )
 
@@ -303,12 +304,14 @@ func runDockerImageCmd() *cobra.Command {
 
 			Inputs are checked against the image's clay.yaml before the block
 			starts, and inputs that are left out get their default. Local files
-			in --input are mounted read-only into the container.
+			in --input and --input-file are mounted read-only into the container.
 		`),
 		Example: heredoc.Doc(`
 			clay run --input text="I love it" --input scale=1
 			clay run my-block:0.1.0 --input input1=./scene.tif --input 'input1.properties.bands=["B4","B3","B2"]'
 			clay run --input input1=@input1.json
+			clay run --input-file inputs.json
+			echo '{"text": "I love it"}' | clay run --input-file -
 			clay run my-block:0.1.0 -- --help
 		`),
 		RunE: runImage,
@@ -317,7 +320,9 @@ func runDockerImageCmd() *cobra.Command {
 
 	cmd.Flags().StringArrayVarP(&envVars, "env", "e", []string{}, "Set environment variables (format: KEY=VALUE)")
 	cmd.Flags().StringArrayVar(&inputs, "input", []string{}, "Set an input: name=value, name.field=value or name=@file.json; can be repeated. Input JSON, a list or an object, is also accepted")
-	cmd.Flags().StringVar(&inputURI, "input-uri", "", "URI to input JSON (e.g. s3://bucket/path/input.json)")
+	cmd.Flags().StringVar(&inputFile, "input-file", "", "Read inputs from a JSON file: a local path, a URI such as s3://bucket/in.json, or - for stdin")
+	cmd.Flags().StringVar(&inputURI, "input-uri", "", "The same as --input-file")
+	cmd.MarkFlagsMutuallyExclusive("input-file", "input-uri")
 
 	return cmd
 }
@@ -339,9 +344,12 @@ func runImage(cmd *cobra.Command, args []string) error {
 
 	image := imageToRun(args, cfg)
 
-	blockInputs, err := newRunInputs(inputs, inputURI)
+	blockInputs, err := newRunInputs(inputs, inputFile, inputURI)
 	if err != nil {
 		return err
+	}
+	if blockInputs.stdin && isTerminal(os.Stdin) {
+		fmt.Fprintln(os.Stderr, "reading inputs from stdin; end with Ctrl-D (Ctrl-Z, then Enter, on Windows)")
 	}
 	var containerArgs []string
 	if len(args) > 1 {
@@ -349,7 +357,7 @@ func runImage(cmd *cobra.Command, args []string) error {
 	}
 	containerArgs = append(containerArgs, blockInputs.args...)
 
-	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts}
+	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts, Stdin: blockInputs.stdin}
 	return docker.Run(image, containerArgs, opts, cfg)
 }
 
