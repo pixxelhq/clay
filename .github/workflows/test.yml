@@ -73,6 +73,33 @@ jobs:
       - name: Report the image size
         run: docker image inspect "$IMAGE" --format '{{.Size}}' | numfmt --to=si
 
+  first-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The runner fails on Python 3.14 until #31 merges. Then remove this pin.
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v4
+        with:
+          go-version: 1.22.2
+      - uses: astral-sh/setup-uv@v4
+      - name: Build the CLI
+        run: |
+          go build -o "$RUNNER_TEMP/bin/clay" .
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Run the README Quickstart
+        shell: bash
+        run: scripts/readme-quickstart.sh "$RUNNER_TEMP/quickstart" 2>&1 | tee "$RUNNER_TEMP/quickstart.log"
+      - name: Check the block output
+        run: |
+          sed -n '/^+ clay run /,$p' "$RUNNER_TEMP/quickstart.log" \
+            | grep -F '\"status\": \"completed\"' \
+            | grep -F '\"name\": \"output1\"' \
+            | grep -qF '\"value\": \"25\"' \
+            || { echo "::error::clay run did not complete with output1 = 25"; exit 1; }
+
   ci-python-test:
     runs-on: ubuntu-22.04
     strategy:
