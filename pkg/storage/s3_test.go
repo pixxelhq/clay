@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go/aws"
 	"github.com/aws/aws-sdk-go/aws/request"
 	"github.com/aws/aws-sdk-go/service/s3"
+	"github.com/aws/aws-sdk-go/service/s3/s3manager"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -285,4 +287,76 @@ func TestS3Provider_ManifestOperations(t *testing.T) {
 		assert.Equal(t, manifest.Version, readManifest.Version)
 		assert.Equal(t, len(manifest.Assets), len(readManifest.Assets))
 	})
+}
+
+// mockUploader records each UploadInput it receives.
+type mockUploader struct {
+	inputs []*s3manager.UploadInput
+}
+
+func (m *mockUploader) UploadWithContext(ctx aws.Context, input *s3manager.UploadInput, opts ...func(*s3manager.Uploader)) (*s3manager.UploadOutput, error) {
+	m.inputs = append(m.inputs, input)
+	return &s3manager.UploadOutput{}, nil
+}
+
+func TestContentTypeFor(t *testing.T) {
+	// Only types from Go's builtin table: on Linux, mime also reads
+	// /etc/mime.types, which differs between machines.
+	tests := []struct {
+		path string
+		want string
+	}{
+		{"thumb.webp", "image/webp"},
+		{"THUMB.WEBP", "image/webp"},
+		{"dir/image.png", "image/png"},
+		{"photo.jpg", "image/jpeg"},
+		{"catalog.json", "application/json"},
+		{"file.unknownext", "application/octet-stream"},
+		{"README", "application/octet-stream"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.path, func(t *testing.T) {
+			got := contentTypeFor(tt.path)
+			// Some types carry parameters (for example "; charset=utf-8").
+			assert.Equal(t, tt.want, strings.SplitN(got, ";", 2)[0])
+		})
+	}
+}
+
+func TestS3Provider_UploadSetsContentType(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "thumb.webp")
+	require.NoError(t, os.WriteFile(path, []byte("x"), 0o644))
+
+	up := &mockUploader{}
+	p := &S3Provider{uploader: up, bucket: "test-bucket"}
+
+	require.NoError(t, p.Upload(context.Background(), path, "s3://test-bucket/assets/thumb.webp"))
+
+	require.Len(t, up.inputs, 1)
+	in := up.inputs[0]
+	assert.Equal(t, "test-bucket", aws.StringValue(in.Bucket))
+	assert.Equal(t, "assets/thumb.webp", aws.StringValue(in.Key))
+	assert.Equal(t, "image/webp", aws.StringValue(in.ContentType))
+}
+
+func TestS3Provider_UploadDirectorySetsContentTypePerFile(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.png"), []byte("x"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "b.unknownext"), []byte("x"), 0o644))
+
+	up := &mockUploader{}
+	p := &S3Provider{uploader: up, bucket: "test-bucket"}
+
+	require.NoError(t, p.UploadDirectory(context.Background(), dir, "assets"))
+
+	got := map[string]string{}
+	for _, in := range up.inputs {
+		got[aws.StringValue(in.Key)] = aws.StringValue(in.ContentType)
+	}
+	assert.Equal(t, map[string]string{
+		"assets/a.png":        "image/png",
+		"assets/b.unknownext": "application/octet-stream",
+	}, got)
 }
