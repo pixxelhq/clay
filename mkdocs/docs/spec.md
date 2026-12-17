@@ -244,7 +244,7 @@ List of inputs the block accepts. See [Input/Output & Datatypes](IO.md) for supp
 !!! note "What the runtime reads"
     At run time, `format`, `type` and `is_artifact` given in the run's input JSON are kept; the ones it leaves out come from `clay.yaml`. The runtime also reads `name`, `default` and `validation` from `clay.yaml`.
 
-    An input without a `default` is required when `preprocess()` has a parameter of that name without a Python default. Inputs are checked before `setup()` runs; see [What Clay checks and when](#what-clay-checks-and-when). For a `raster` input whose run input has no `stac_url`, Clay also sets `stac_url` to `default` and reads it as a STAC JSON file (a local path or an `http(s)` URL), even when `value` is set. If the `default` of a `raster` input is not a STAC item, pass `stac_url` in every run.
+    An input without a `default` is required when `preprocess()` has a parameter of that name without a Python default. A `raster` input is given when the run input has a `value` or a `stac_url`, and one with a `stac_url` does not get the `default` as its `value`. Inputs are checked before `setup()` runs; see [What Clay checks and when](#what-clay-checks-and-when). For a `raster` input whose run input has no `stac_url`, Clay also sets `stac_url` to `default` and reads it as a STAC JSON file (a local path or an `http(s)` URL), even when `value` is set. If the `default` of a `raster` input is not a STAC item, pass `stac_url` in every run.
 
 **Example:**
 ```yaml
