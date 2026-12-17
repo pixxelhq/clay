@@ -42,7 +42,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   malformed JSON gives one `error:` line each, all at once, a `bad_request`
   failure callback and exit code 2. Empty inputs get their `clay.yaml`
   default, and so do inputs that are left out when `preprocess()` takes
-  them. `clay.testing.run_block` runs the same checks.
+  them. A raster input with a `stac_url` is given, with or without a
+  `value`. `clay.testing.run_block` runs the same checks.
 - An input that is left out now gets its `clay.yaml` default, even when
   `preprocess()` has its own Python default for it. Put defaults in
   `clay.yaml`.
@@ -78,6 +79,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   set, the default is still `http://localhost:3000/callback`.
 
 ### Bug Fixes
+- A raster input with a `stac_url` and an empty `value` keeps its
+  `stac_url`. Before, it got the `clay.yaml` default as its value.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

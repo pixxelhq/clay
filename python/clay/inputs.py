@@ -181,7 +181,7 @@ def _fill_from_spec(
     for name, declaration in declared.items():
         entry = given.get(name)
         left_out_but_accepted = entry is None and (accepted is None or name in accepted)
-        if "default" in declaration and (left_out_but_accepted or (entry is not None and entry.get("value", "") == "")):
+        if "default" in declaration and (left_out_but_accepted or (entry is not None and _is_empty(entry))):
             entry = given.setdefault(name, {"name": name})
             entry["value"] = declaration["default"]
         if entry is not None:
@@ -190,13 +190,19 @@ def _fill_from_spec(
                     entry.setdefault(key, declaration[key])
 
 
+def _is_empty(entry: Dict[str, Any]) -> bool:
+    """An input carries its data in `value` or, for a raster, in `stac_url`."""
+    return entry.get("value", "") == "" and not entry.get("stac_url")
+
+
 def _check(given: Dict[str, Dict[str, Any]], declared: Dict[str, Dict[str, Any]], required: Iterable[str]) -> List[str]:
     errors: List[str] = []
     for name in given:
         if name not in declared:
             errors.append(f'unknown input "{name}" (declared: {", ".join(declared) or "none"})')
     for name in declared:
-        if name in required and "value" not in given.get(name, {}):
+        entry = given.get(name, {})
+        if name in required and "value" not in entry and not entry.get("stac_url"):
             errors.append(f'missing required input "{name}"')
     for name, entry in given.items():
         if name in declared:
