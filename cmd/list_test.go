@@ -72,6 +72,14 @@ func TestListBlockRegistry_QueriesAndFormatting(t *testing.T) {
 			wantRequest: "GET /v1/blocks/ndvi/versions/0.1.0",
 			verifyOut:   func(t *testing.T, out string) { assertIndentedJSON(t, out, "\n  \"id\"", single) },
 		},
+		{
+			name: "-v with a leading v finds the stored version",
+			makeArgs: func(serverURL string) []string {
+				return []string{"block", "list", "--clay-registry", serverURL, "-n", "ndvi", "-v", "v0.1.0"}
+			},
+			wantRequest: "GET /v1/blocks/ndvi/versions/0.1.0",
+			verifyOut:   func(t *testing.T, out string) { assertIndentedJSON(t, out, "\n  \"id\"", single) },
+		},
 	}
 
 	for _, tt := range tests {

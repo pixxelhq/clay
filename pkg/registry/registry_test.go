@@ -230,3 +230,137 @@ func TestRegistry_URLWithoutSchemeSaysToAddIt(t *testing.T) {
 		})
 	}
 }
+
+func TestLookupsSendTheStoredVersion(t *testing.T) {
+	tests := []struct {
+		version  string
+		wantPath string
+	}{
+		{version: "0.0.1", wantPath: "/v1/blocks/myblock/versions/0.0.1"},
+		{version: "v0.0.1", wantPath: "/v1/blocks/myblock/versions/0.0.1"},
+		{version: "0.1", wantPath: "/v1/blocks/myblock/versions/0.1.0"},
+		{version: "v1.2.3-rc1", wantPath: "/v1/blocks/myblock/versions/1.2.3-rc1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.version, func(t *testing.T) {
+			var gotPaths []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPaths = append(gotPaths, r.URL.Path)
+				w.Write([]byte(`{"data":{}}`))
+			}))
+			defer server.Close()
+			r := New(server.URL, 2*time.Second)
+
+			if _, err := r.GetBlockByNameAndVersion("myblock", tt.version); err != nil {
+				t.Fatalf("GetBlockByNameAndVersion: %v", err)
+			}
+			if _, err := r.VersionExists("myblock", tt.version); err != nil {
+				t.Fatalf("VersionExists: %v", err)
+			}
+
+			want := []string{tt.wantPath, tt.wantPath}
+			if strings.Join(gotPaths, ",") != strings.Join(want, ",") {
+				t.Errorf("got requests %v, want %v", gotPaths, want)
+			}
+		})
+	}
+}
+
+func TestGetBlockByNameAndVersion_LatestIsSentAsIs(t *testing.T) {
+	var gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.Write([]byte(`{"data":{}}`))
+	}))
+	defer server.Close()
+
+	if _, err := New(server.URL, 2*time.Second).GetBlockByNameAndVersion("myblock", "latest"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotPath != "/v1/blocks/myblock/versions/latest" {
+		t.Errorf("unexpected request: %s", gotPath)
+	}
+}
+
+func TestLookupsFallBackToTheVersionAsWritten(t *testing.T) {
+	var gotPaths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPaths = append(gotPaths, r.URL.Path)
+		if r.URL.Path == "/v1/blocks/myblock/versions/v0.0.1" {
+			w.Write([]byte(`{"data":{"version":"v0.0.1"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":"block with the given name and version does not exists"}`))
+	}))
+	defer server.Close()
+	r := New(server.URL, 2*time.Second)
+
+	block, err := r.GetBlockByNameAndVersion("myblock", "v0.0.1")
+	if err != nil || block.Version != "v0.0.1" {
+		t.Fatalf("GetBlockByNameAndVersion: got %+v, %v", block, err)
+	}
+	exists, err := r.VersionExists("myblock", "v0.0.1")
+	if err != nil || !exists {
+		t.Fatalf("VersionExists: got %v, %v", exists, err)
+	}
+
+	want := "/v1/blocks/myblock/versions/0.0.1,/v1/blocks/myblock/versions/v0.0.1"
+	if got := strings.Join(gotPaths, ","); got != want+","+want {
+		t.Errorf("got requests %s", got)
+	}
+}
+
+func TestLookupsReportTheVersionAsWrittenWhenNoneIsFound(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"error":"block with the given name and version does not exists"}`))
+	}))
+	defer server.Close()
+	r := New(server.URL, 2*time.Second)
+
+	_, err := r.GetBlockByNameAndVersion("myblock", "v0.0.1")
+	exists, existsErr := r.VersionExists("myblock", "v0.0.1")
+
+	want := "failed to list block with name myblock and version v0.0.1: block with the given name and version does not exists"
+	if err == nil || err.Error() != want {
+		t.Errorf("GetBlockByNameAndVersion: got %v, want %q", err, want)
+	}
+	if exists || existsErr != nil {
+		t.Errorf("VersionExists: got %v, %v", exists, existsErr)
+	}
+}
+
+func TestGetBlockByNameAndVersion_SendsANonSemanticVersionAsWritten(t *testing.T) {
+	var gotPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.Write([]byte(`{"data":{}}`))
+	}))
+	defer server.Close()
+
+	if _, err := New(server.URL, 2*time.Second).GetBlockByNameAndVersion("myblock", "dev"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if gotPath != "/v1/blocks/myblock/versions/dev" {
+		t.Errorf("unexpected request: %s", gotPath)
+	}
+}
+
+func TestVersionExists_RejectsANonSemanticVersion(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+	}))
+	defer server.Close()
+
+	_, err := New(server.URL, 2*time.Second).VersionExists("myblock", "latest")
+
+	if want := "version \"latest\" is not a semantic version\nhint: use a version such as 0.0.1"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+	if requests != 0 {
+		t.Errorf("expected no request to the registry, got %d", requests)
+	}
+}

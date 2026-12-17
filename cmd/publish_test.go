@@ -86,6 +86,33 @@ func TestPublish_ExistingVersionStopsBeforeBuild(t *testing.T) {
 	assert.NotErrorIs(t, err, docker.ErrDaemonUnavailable, "build should not start")
 }
 
+func TestPublish_ExistingVersionWithLeadingVStopsBeforeBuild(t *testing.T) {
+	fr, server := newFakeRegistry(t, http.StatusOK)
+	projectDir := setupPublishProject(t, server.URL)
+	clayYAML := "name: myblock\nversion: v0.0.1\nbuild:\n  python_version: \"3.10\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "clay.yaml"), []byte(clayYAML), 0644))
+
+	err := publishBlockCmd(nil, nil)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "myblock v0.0.1 is already published")
+	assert.Equal(t, []string{"GET /v1/blocks/myblock/versions/0.0.1"}, fr.requests)
+	assert.NotErrorIs(t, err, docker.ErrDaemonUnavailable, "build should not start")
+}
+
+func TestPublish_NonSemanticVersionStopsBeforeBuild(t *testing.T) {
+	fr, server := newFakeRegistry(t, http.StatusNotFound)
+	projectDir := setupPublishProject(t, server.URL)
+	clayYAML := "name: myblock\nversion: latest\nbuild:\n  python_version: \"3.10\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "clay.yaml"), []byte(clayYAML), 0644))
+
+	err := publishBlockCmd(nil, nil)
+
+	require.Error(t, err)
+	assert.Equal(t, "version \"latest\" is not a semantic version\nhint: use a version such as 0.0.1", err.Error())
+	assert.Empty(t, fr.requests)
+}
+
 func TestPublish_NewVersionGoesOnToBuild(t *testing.T) {
 	fr, server := newFakeRegistry(t, http.StatusNotFound)
 	setupPublishProject(t, server.URL)
