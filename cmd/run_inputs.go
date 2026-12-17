@@ -13,16 +13,27 @@ import (
 // hostFilesDir is where clay run mounts the local files that inputs name.
 const hostFilesDir = "/clay/host"
 
-// runInputs turns the input flags of clay run into the block's arguments.
-// Local files are mounted read-only into the container, and the arguments
-// name them by their path in the container.
+// runInputs turns the input flags of clay run into the block's
+// arguments. For an image, local files are mounted read-only into the
+// container, and the arguments name them by their path in the container. For
+// --local, the arguments name them by their absolute path, because the block
+// runs in its package folder.
 type runInputs struct {
+	local  bool
 	args   []string
 	mounts []docker.Mount
+	stdin  bool
 }
 
-func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
-	r := &runInputs{}
+func newRunInputs(inputs []string, inputFile, inputURI string) (*runInputs, error) {
+	return (&runInputs{}).add(inputs, inputFile, inputURI)
+}
+
+func newLocalRunInputs(inputs []string, inputFile, inputURI string) (*runInputs, error) {
+	return (&runInputs{local: true}).add(inputs, inputFile, inputURI)
+}
+
+func (r *runInputs) add(inputs []string, inputFile, inputURI string) (*runInputs, error) {
 	for _, input := range inputs {
 		if input == "" {
 			continue
@@ -33,8 +44,19 @@ func newRunInputs(inputs []string, inputURI string) (*runInputs, error) {
 		}
 		r.args = append(r.args, "--input", value)
 	}
+	if inputFile != "" {
+		file, err := r.inputFileValue(inputFile)
+		if err != nil {
+			return nil, err
+		}
+		r.args = append(r.args, "--input-file", file)
+	}
 	if inputURI != "" {
-		r.args = append(r.args, "--input-uri", inputURI)
+		uri, err := r.inputFileValue(inputURI)
+		if err != nil {
+			return nil, err
+		}
+		r.args = append(r.args, "--input-uri", uri)
 	}
 	return r, nil
 }
@@ -58,10 +80,25 @@ func (r *runInputs) inputValue(input string) (string, error) {
 	return input, nil
 }
 
+func (r *runInputs) inputFileValue(file string) (string, error) {
+	if file == "-" {
+		r.stdin = true
+	}
+	if !isLocalFile(file) {
+		return file, nil
+	}
+	return r.mount(file)
+}
+
+// mount returns the path that the block reads hostPath at: a path in the
+// container, or for --local the absolute path, which needs no mount.
 func (r *runInputs) mount(hostPath string) (string, error) {
 	source, err := filepath.Abs(hostPath)
 	if err != nil {
 		return "", err
+	}
+	if r.local {
+		return source, nil
 	}
 	target := path.Join(hostFilesDir, strconv.Itoa(len(r.mounts)), filepath.Base(source))
 	r.mounts = append(r.mounts, docker.Mount{Source: source, Target: target})
@@ -92,4 +129,9 @@ func isLocalFile(file string) bool {
 func isInputJSON(input string) bool {
 	trimmed := strings.TrimSpace(input)
 	return strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "{")
+}
+
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }

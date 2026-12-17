@@ -219,7 +219,7 @@ func TestRegistry_NoURLSaysToPassIt(t *testing.T) {
 }
 
 func TestRegistry_URLWithoutSchemeSaysToAddIt(t *testing.T) {
-	for _, host := range []string{"localhost:9", "192.168.1.1:8080", "clay.example.com"} {
+	for _, host := range []string{"localhost:9", "192.168.1.1:8080", "clay.example.com", "http:/localhost:8089", "https:clay.example.com"} {
 		t.Run(host, func(t *testing.T) {
 			_, err := New(host, 2*time.Second).ListBlocks()
 

@@ -292,7 +292,7 @@ func (r *Registry) checkHost() error {
 	if r.host == "" {
 		return errors.New("no Clay registry URL given\nhint: pass --clay-registry <url>")
 	}
-	if u, err := url.Parse(r.host); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+	if u, err := url.Parse(r.host); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("--clay-registry must start with http:// or https://, got %s", r.host)
 	}
 	return nil

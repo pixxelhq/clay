@@ -27,8 +27,16 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   and `name=@input1.json` reads the input from a file: an object with a
   `value` key is the whole input, and any other JSON, such as GeoJSON, is its
   value. Input JSON, a list or an object, still works.
-- `clay run` mounts local files named in `--input` read-only into the
-  container.
+- `clay run --input-file` reads inputs from a local path, a URI such as
+  `s3://bucket/in.json`, or `-` for stdin. The file is the JSON list, or an
+  object with one key for each input. `--input name=value` flags override
+  it, and it takes precedence over input JSON given with `--input`.
+  `--input-uri` is another name for `--input-file`, so the two cannot be
+  combined. `INPUT_JSON` and `INPUT_JSON_URI` work as before. A file that
+  cannot be read, locally or at a URI, gives a one-line error and exit
+  code 2.
+- `clay run` mounts local files named in `--input` and `--input-file`
+  read-only into the container.
 - The block checks its inputs against `clay.yaml` before `setup()` runs. An
   unknown name, a missing required input, a value of the wrong type or
   malformed JSON gives one `error:` line each, all at once, a `bad_request`
@@ -47,9 +55,27 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `entry.py` that reads its own flags passes the rest with
   `clay.Run(..., argv=rest)`; a Jupyter kernel or a test runner passes
   `argv=[]`.
-- `--input name=value` needs an image built with this release. An image with
-  an older `pixxel-clay` reads only input JSON in `--input` and
-  `--input-uri`; rebuild it with `clay build` to use the new form.
+- `--input name=value` and `--input-file` need an image built with this
+  release. An image with an older `pixxel-clay` reads only input JSON in
+  `--input` and `--input-uri`; rebuild it with `clay build` to use the new
+  forms.
+- `clay run` prints the outputs on stdout as one JSON object by output name,
+  with numbers as JSON numbers, so `clay run ... | jq -r .label` works. Logs,
+  and anything the block prints while it runs, go to stderr.
+  `clay run --output-dir ./out` copies the output files and writes
+  `outputs.json`. Both need an image built with this release; with an older
+  image, `--output-dir` fails and says to rebuild it with `clay build`.
+  In a project made before this release, `entry.py`
+  prints `Using configuration located at: ...` on stdout before the block
+  starts; add `file=sys.stderr` to that `print` to keep stdout to the JSON.
+- `clay run --local` runs the block without Docker: it runs `entry.py` in the
+  block's package folder with the `python3` on `PATH`, as the image does, and
+  sends no callbacks. It takes the same `--input`, `--input-file`, `--env`
+  and `--output-dir` flags as an image run. Parameters come from `clay.yaml` in the project, so a change there
+  applies to the next run without a build. A module that fails to import
+  gives a hint with the install command.
+- An empty `CALLBACK_ENDPOINT` turns the block's callbacks off. When it is not
+  set, the default is still `http://localhost:3000/callback`.
 
 ### Bug Fixes
 - `clay block describe -v`, `clay block list -v` and the `clay publish` check
@@ -58,6 +84,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `clay publish` with `version: v0.0.1` built and pushed the image before the
   registry rejected it. A `version` that is not a semantic version now stops
   `clay publish` before the build.
+- A local Clay registry URL without a scheme, such as `localhost:8089` or
+  `127.0.0.1:8089` in `--clay-registry` or `CLAY_REGISTRY_HOST`, gets
+  `http://` instead of failing. Any other URL still needs `http://` or
+  `https://`, and a URL without a host, such as `http:/localhost:8089`, gets
+  that error instead of "cannot reach". A value of only spaces counts as
+  unset.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.
