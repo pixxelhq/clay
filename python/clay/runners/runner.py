@@ -11,11 +11,19 @@ import jq
 import datatypes
 from clay import __version__ as clay_version
 from clay import utils
-from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback
+from clay.callback import BlockStates, CallbackInterface, ErrorType, HTTPCallback, NoCallback
 from clay.core import BaseRunner, BlockWrapper
 from clay.exceptions import FailedExecutionException
-from clay.inputs import InputError, accepted_inputs, parse_input_document, required_inputs, resolve_inputs
+from clay.inputs import (
+    InputError,
+    accepted_inputs,
+    parse_input_document,
+    read_input_file,
+    required_inputs,
+    resolve_inputs,
+)
 from clay.logger import ClayLogger
+from clay.outputs import plain_outputs
 from clay.storage.fs import create_provider, process_input_list, process_output_list, process_spec_files
 from clay.utils import get_current_utc_time_iso, yaml_to_namespace
 
@@ -50,14 +58,16 @@ class RunnerConfig:
             config_path: str = "config.yaml",
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_file: Optional[str] = None,
             input_assignments: Optional[List[str]] = None,
     ) -> None:
         self._execution_id = os.getenv(self._execution_id_env_key, self._execution_id)
         self._input_assignments: List[str] = input_assignments or []
 
         # Input resolution priority: explicit args > env vars
-        if input_uri:
-            self._input_json_string: str = self._download_input_json(input_uri)
+        input_source = input_file or input_uri
+        if input_source:
+            self._input_json_string: str = read_input_file(input_source, self._download_input_json)
         elif input_json:
             self._input_json_string: str = input_json
         else:
@@ -161,10 +171,11 @@ class JobRunner(BaseRunner):
             running_locally: bool = True,
             input_json: Optional[str] = None,
             input_uri: Optional[str] = None,
+            input_file: Optional[str] = None,
             input_assignments: Optional[List[str]] = None,
     ) -> None:
         self._params = RunnerConfig(config_path=cfg_path, input_json=input_json, input_uri=input_uri,
-                                    input_assignments=input_assignments)
+                                    input_file=input_file, input_assignments=input_assignments)
         self._resolved_inputs: List[Dict[str, Any]] = []
         self._block_name: str = block_name
         self._inputs: Dict[str, datatypes.DataWrapper] = {}
@@ -172,13 +183,15 @@ class JobRunner(BaseRunner):
         self._running_locally: bool = running_locally
         self._block_args: Dict[str, Any] = block_args
         self._block: BlockWrapper
-        self._callback_handler: CallbackInterface = HTTPCallback(
-            callback_endpoint=self._params.get_callback_endpoint(),
-            headers=self._params.get_callback_headers(),
-            retry_total=3,
-            retry_backoff_factor=0.2,
-            retry_status_forcelist=[500, 502, 503, 504],
-        )
+        self._callback_handler: CallbackInterface = NoCallback()
+        if self._params.get_callback_endpoint():
+            self._callback_handler = HTTPCallback(
+                callback_endpoint=self._params.get_callback_endpoint(),
+                headers=self._params.get_callback_headers(),
+                retry_total=3,
+                retry_backoff_factor=0.2,
+                retry_status_forcelist=[500, 502, 503, 504],
+            )
         self._start_time: str
         self._inference_output: List[datatypes.DataWrapper] = []
         self._current_progress: float = 0.0
@@ -369,7 +382,16 @@ class JobRunner(BaseRunner):
             logger=self._logger,
         )
 
-    def start(self, **kwargs: Any) -> None:
+    def _plain_outputs(self) -> Dict[str, Any]:
+        outputs = [output.DATA for output in self._inference_output]
+        try:
+            return plain_outputs(outputs, self._params.expected_outputs)
+        except ValueError as exc:
+            self._logger.warning("printing the outputs as text: %s", exc)
+            return {output.name: output.value for output in outputs}
+
+    def start(self, **kwargs: Any) -> Dict[str, Any]:
+        """Run the block one time and return the value of each output by name."""
         self._logger.info("🎬 starting clay job runner version: %s", clay_version.__VERSION__)
         self._start_time = get_current_utc_time_iso()
 
@@ -413,6 +435,7 @@ class JobRunner(BaseRunner):
                 output_obj.set_value(output_dict[output_obj.get_name()].get_value())
             self.success()
             self._create_output_json_files()
+            return self._plain_outputs()
 
         except Exception as exc:
             self._logger.error(exc)

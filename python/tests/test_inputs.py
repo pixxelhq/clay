@@ -2,15 +2,20 @@
 import contextlib
 import io
 import json
+import os
+import subprocess
+import sys
 from typing import Any, Dict
 from unittest import mock
 
+import boto3
 import datatypes as T
 import pytest
 import yaml
+from moto import mock_aws
 
 from clay import BlockWrapper
-from clay.inputs import InputError, accepted_inputs, required_inputs, resolve_inputs
+from clay.inputs import InputError, accepted_inputs, read_input_file, required_inputs, resolve_inputs
 from clay.run import Run
 
 DECLARED = {
@@ -203,6 +208,23 @@ def test_required_inputs_are_the_preprocess_arguments_without_a_default() -> Non
     assert required_inputs(B.preprocess, DECLARED) == {"text"}
 
 
+def test_an_input_file_is_read_from_a_path_stdin_or_a_uri(tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "x"}')
+    download = mock.Mock(return_value='{"text": "x"}')
+
+    with mock.patch("sys.stdin", io.StringIO('{"text": "x"}')):
+        from_stdin = read_input_file("-", download)
+
+    assert read_input_file(str(path), download) == from_stdin == read_input_file("s3://b/in.json", download)
+    download.assert_called_once_with("s3://b/in.json")
+
+
+def test_a_missing_input_file_is_a_one_line_error(tmp_path) -> None:
+    with pytest.raises(InputError, match="cannot read input file .*missing.json: No such file or directory"):
+        read_input_file(str(tmp_path / "missing.json"), mock.Mock())
+
+
 # --- a whole run through clay.Run, as `python entry.py ...` does in the image ---
 
 SPEC = {
@@ -242,15 +264,16 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCAL_ARTIFACT_DOWNLOAD_PATH", str(tmp_path / "inputs"))
     Sentiment.setup_calls = 0
 
-    def _run(*argv: str):
+    def _run(*argv: str, stdin: str = "", block=Sentiment):
         stderr = io.StringIO()
         with (
             mock.patch("clay.runners.runner.HTTPCallback.send") as send,
             mock.patch("sys.argv", ["entry.py", *argv]),
+            mock.patch("sys.stdin", io.StringIO(stdin)),
             contextlib.redirect_stderr(stderr),
         ):
             try:
-                Run(Sentiment, "sentiment", str(spec_path))
+                Run(block, "sentiment", str(spec_path))
                 code = 0
             except SystemExit as e:
                 code = e.code
@@ -268,6 +291,69 @@ def test_a_run_with_name_value_flags_uses_the_default_for_the_rest(run) -> None:
     assert outputs["value"] == "18"
 
 
+def test_a_file_stdin_and_s3_give_the_same_result(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    from_file = run("--input-file", str(path))[3]
+    from_stdin = run("--input-file", "-", stdin='{"text": "abc", "scale": 3}')[3]
+    with mock_aws():
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="inputs")
+        boto3.client("s3", region_name="us-east-1").put_object(Bucket="inputs", Key="in.json", Body=path.read_bytes())
+        with mock.patch.dict(os.environ, {"AWS_DEFAULT_REGION": "us-east-1"}):
+            from_s3 = run("--input-file", "s3://inputs/in.json")[3]
+
+    assert from_file["value"] == from_stdin["value"] == from_s3["value"] == "9"
+
+
+def test_flags_override_the_input_file(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    assert run("--input-file", str(path), "--input", "scale=1")[3]["value"] == "3"
+
+
+@pytest.mark.parametrize("document", ['[{"name": "text", "value": "abcdefgh"}]', '{"text": "abcdefgh"}'])
+def test_the_input_file_takes_precedence_over_input_json(run, tmp_path, document) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc", "scale": 3}')
+
+    for flag in ("--input-file", "--input-uri"):
+        code, _, _, outputs = run(flag, str(path), "--input", document)
+
+        assert code == 0
+        assert outputs["value"] == "9"
+
+
+def test_input_file_and_input_uri_cannot_be_combined(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('{"text": "abc"}')
+
+    code, stderr, _, outputs = run("--input-file", str(path), "--input-uri", str(path))
+
+    assert code == 2
+    assert outputs is None
+    assert stderr == "error: --input-file and --input-uri cannot be combined\n"
+
+
+def test_an_input_file_uri_that_cannot_be_read_is_a_one_line_error(run) -> None:
+    code, stderr, _, _ = run("--input-file", "https://example.com/in.json")
+
+    assert code == 2
+    assert stderr == (
+        "error: cannot read input file https://example.com/in.json: "
+        "No storage provider available for protocol: https\n"
+    )
+
+    with mock_aws(), mock.patch.dict(os.environ, {"AWS_DEFAULT_REGION": "us-east-1"}):
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="inputs")
+        code, stderr, _, _ = run("--input-uri", "s3://inputs/missing.json")
+
+    assert code == 2
+    assert stderr.startswith("error: cannot read input file s3://inputs/missing.json: ")
+    assert "Traceback" not in stderr
+
+
 def test_the_old_json_list_still_runs(run) -> None:
     code, _, _, outputs = run(
         "--input", json.dumps([{"name": "text", "format": "string", "type": "str", "value": "ab"}])
@@ -275,6 +361,17 @@ def test_the_old_json_list_still_runs(run) -> None:
 
     assert code == 0
     assert outputs["value"] == "4"
+
+
+def test_input_uri_is_a_silent_alias_of_input_file(run, tmp_path) -> None:
+    path = tmp_path / "in.json"
+    path.write_text('[{"name": "text", "format": "string", "type": "str", "value": "ab"}]')
+
+    code, stderr, _, outputs = run("--input-uri", str(path))
+
+    assert code == 0
+    assert outputs["value"] == "4"
+    assert "warning" not in stderr
 
 
 def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) -> None:
@@ -294,10 +391,10 @@ def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) 
 
 
 def test_malformed_input_json_is_a_one_line_error(run) -> None:
-    code, stderr, _, _ = run("--input", "[not json")
+    code, stderr, _, _ = run("--input-file", "-", stdin="{not json")
 
     assert code == 2
-    assert stderr.startswith("error: input JSON is not valid: Expecting value")
+    assert stderr.startswith("error: input JSON is not valid: Expecting property name")
 
 
 def test_no_input_at_all_is_a_missing_input_error(run) -> None:
@@ -346,3 +443,89 @@ def test_an_unknown_flag_does_not_run_setup(run) -> None:
     assert code == 2
     assert Sentiment.setup_calls == 0
     assert "error: unknown flag --inptu" in stderr
+
+
+def test_stdout_is_only_the_outputs_as_json(run) -> None:
+    with contextlib.redirect_stdout(io.StringIO()) as stdout:
+        code, _, _, _ = run("--input", "text=I love it")
+
+    assert code == 0
+    assert json.loads(stdout.getvalue()) == {"score": 18}
+
+
+class Chatty(Sentiment):
+    async def inference(self, length: int) -> Dict[str, Any]:
+        print("from python")
+        subprocess.run(["echo", "from a subprocess"], check=True)
+        return {"length": length}
+
+
+def test_stdout_stays_json_when_the_block_or_a_subprocess_prints(run, capfd) -> None:
+    capfd.readouterr()
+
+    code, _, _, _ = run("--input", "text=ab", block=Chatty)
+
+    captured = capfd.readouterr()
+    assert code == 0
+    assert json.loads(captured.out) == {"score": 4}
+    assert "from a subprocess" in captured.err
+
+
+class Mistyped(Sentiment):
+    async def postprocess(self, length: int) -> Dict[str, T.Data]:
+        return {"score": T.Number(name="score", type="int", value="abc")}
+
+
+def test_an_output_that_does_not_match_its_type_is_printed_as_text(run, caplog) -> None:
+    with contextlib.redirect_stdout(io.StringIO()) as stdout:
+        code, _, _, _ = run("--input", "text=ab", block=Mistyped)
+
+    assert code == 0
+    assert json.loads(stdout.getvalue()) == {"score": "abc"}
+    assert "output 'score' has value 'abc', which is not of type int" in caplog.text
+
+
+C_PRINTF_BLOCK = """
+import ctypes
+from unittest import mock
+from tests.test_inputs import Sentiment
+from clay.run import Run
+
+class CPrintf(Sentiment):
+    async def inference(self, length):
+        ctypes.CDLL(None).printf(b"from C printf\\n")
+        return {"length": length}
+
+with mock.patch("clay.runners.runner.HTTPCallback.send"):
+    Run(CPrintf, "sentiment", "clay.yaml", argv=["--input", "text=ab"])
+"""
+
+
+def test_stdout_stays_json_when_a_c_library_prints_to_a_pipe(tmp_path) -> None:
+    (tmp_path / "clay.yaml").write_text(yaml.safe_dump(SPEC))
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "OUTPUT_JSON_PATH": str(tmp_path / "outputs"),
+        "REMOTE_OUTPUT_PATH": str(tmp_path / "outputs"),
+        "LOCAL_ARTIFACT_DOWNLOAD_PATH": str(tmp_path / "inputs"),
+    }
+
+    result = subprocess.run(
+        [sys.executable, "-c", C_PRINTF_BLOCK], cwd=tmp_path, env=env, capture_output=True, text=True
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"score": 4}
+    assert "from C printf" in result.stderr
+
+
+def test_an_empty_callback_endpoint_sends_no_callbacks(run, monkeypatch) -> None:
+    monkeypatch.setenv("CALLBACK_ENDPOINT", "")
+
+    with mock.patch("clay.callback.http_callback.requests.Session.post") as post:
+        code, _, send, _ = run("--input", "text=ab")
+
+    assert code == 0
+    send.assert_not_called()
+    post.assert_not_called()

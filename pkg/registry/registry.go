@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/Masterminds/semver"
 )
 
 var (
@@ -196,24 +198,38 @@ func (r *Registry) GetBlockByNameAndVersion(name, version string) (*Block, error
 	if err := r.checkHost(); err != nil {
 		return nil, err
 	}
+	var (
+		block  *Block
+		status int
+		err    error
+	)
+	for _, candidate := range versionsToTry(version) {
+		block, status, err = r.getBlockVersion(name, candidate)
+		if status != http.StatusNotFound {
+			break
+		}
+	}
+	return block, err
+}
 
+func (r *Registry) getBlockVersion(name, version string) (*Block, int, error) {
 	url := r.host + fmt.Sprintf("/v1/blocks/%s/versions/%s", name, version)
 	httpReq, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create HTTP request for list block with name %s and version %s: %w", name, version, err)
+		return nil, 0, fmt.Errorf("failed to create HTTP request for list block with name %s and version %s: %w", name, version, err)
 	}
 
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := r.httpClient.Do(httpReq)
 	if err != nil {
-		return nil, unreachableError(r.host, err)
+		return nil, 0, unreachableError(r.host, err)
 	}
 	defer resp.Body.Close()
 
 	var respData *RegistryResponse[Block]
 	if err := json.NewDecoder(resp.Body).Decode(&respData); err != nil {
-		return nil, notARegistryError(url, resp.StatusCode, err)
+		return nil, 0, notARegistryError(url, resp.StatusCode, err)
 	}
 
 	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
@@ -226,17 +242,29 @@ func (r *Registry) GetBlockByNameAndVersion(name, version string) (*Block, error
 		return nil, fmt.Errorf("version %s of block %q %w", version, name, ErrNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to list block with name %s and version %s: %s", name, version, respData.Error)
+		return nil, resp.StatusCode, fmt.Errorf("failed to list block with name %s and version %s: %s", name, version, respData.Error)
 	}
 
-	return &respData.Data, nil
+	return &respData.Data, resp.StatusCode, nil
 }
 
 func (r *Registry) VersionExists(name, version string) (bool, error) {
 	if err := r.checkHost(); err != nil {
 		return false, err
 	}
+	if _, err := semver.NewVersion(version); err != nil {
+		return false, fmt.Errorf("version %q is not a semantic version\nhint: use a version such as 0.0.1", version)
+	}
+	for _, candidate := range versionsToTry(version) {
+		exists, err := r.versionExists(name, candidate)
+		if exists || err != nil {
+			return exists, err
+		}
+	}
+	return false, nil
+}
 
+func (r *Registry) versionExists(name, version string) (bool, error) {
 	url := r.host + fmt.Sprintf("/v1/blocks/%s/versions/%s", name, version)
 	httpReq, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
@@ -265,6 +293,14 @@ func (r *Registry) VersionExists(name, version string) (bool, error) {
 	return false, fmt.Errorf("failed to check block %s version %s in the registry: %s, httpStatusCode: %v", name, version, respData.Error, resp.StatusCode)
 }
 
+func versionsToTry(version string) []string {
+	v, err := semver.NewVersion(version)
+	if err != nil || v.String() == version {
+		return []string{version}
+	}
+	return []string{v.String(), version}
+}
+
 const (
 	hintRegistryUnreachable = "check that the registry is running and that --clay-registry is its URL"
 	hintRegistryURL         = "check that --clay-registry is the base URL of a Clay registry, for example https://clay.example.com"
@@ -274,7 +310,7 @@ func (r *Registry) checkHost() error {
 	if r.host == "" {
 		return errors.New("no Clay registry URL given\nhint: pass --clay-registry <url>")
 	}
-	if u, err := url.Parse(r.host); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+	if u, err := url.Parse(r.host); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("--clay-registry must start with http:// or https://, got %s", r.host)
 	}
 	return nil

@@ -360,5 +360,5 @@ class BaseRunner(object):
         pass
 
     @abstractmethod
-    def start(self, **kwargs: Any) -> None:
+    def start(self, **kwargs: Any) -> Any:
         pass
