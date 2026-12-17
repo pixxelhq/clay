@@ -2,6 +2,7 @@ package registry
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -323,8 +324,8 @@ func TestLookupsReportTheVersionAsWrittenWhenNoneIsFound(t *testing.T) {
 	_, err := r.GetBlockByNameAndVersion("myblock", "v0.0.1")
 	exists, existsErr := r.VersionExists("myblock", "v0.0.1")
 
-	want := "failed to list block with name myblock and version v0.0.1: block with the given name and version does not exists"
-	if err == nil || err.Error() != want {
+	want := `version v0.0.1 of block "myblock" not found`
+	if !errors.Is(err, ErrNotFound) || err.Error() != want {
 		t.Errorf("GetBlockByNameAndVersion: got %v, want %q", err, want)
 	}
 	if exists || existsErr != nil {

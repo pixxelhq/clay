@@ -233,13 +233,13 @@ func (r *Registry) getBlockVersion(name, version string) (*Block, int, error) {
 	}
 
 	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
-		return nil, notARegistryError(url, resp.StatusCode, errNoRegistryError)
+		return nil, 0, notARegistryError(url, resp.StatusCode, errNoRegistryError)
 	}
 	if resp.StatusCode == http.StatusNotFound && version == "latest" {
-		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
+		return nil, resp.StatusCode, fmt.Errorf("block %q %w", name, ErrNotFound)
 	}
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("version %s of block %q %w", version, name, ErrNotFound)
+		return nil, resp.StatusCode, fmt.Errorf("version %s of block %q %w", version, name, ErrNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, resp.StatusCode, fmt.Errorf("failed to list block with name %s and version %s: %s", name, version, respData.Error)
