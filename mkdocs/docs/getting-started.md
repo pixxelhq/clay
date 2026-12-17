@@ -151,14 +151,14 @@ class MyBlock(BlockWrapper):
     def setup(self, weight: int, **kwargs) -> None:
         self.weight = weight
 
-    async def preprocess(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
+    def preprocess(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
         self.logger.info(f"Preprocessing: input1={input1.value}, input2={input2.value}")
         return {"input1": input1, "input2": input2}
 
-    async def inference(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
+    def inference(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
         return {"result": input2.value * self.weight}
 
-    async def postprocess(self, result: int) -> Dict[str, T.Data]:
+    def postprocess(self, result: int) -> Dict[str, T.Data]:
         return {"output1": T.Number(name="output1", value=str(result))}
 ```
 

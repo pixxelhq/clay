@@ -20,17 +20,6 @@ def test_missing_setup_override() -> None:
         M(config=DUMMY_BLOCK_CONFIG)
 
 
-def test_blocking_method_override() -> None:
-    with pytest.raises(AssertionError):
-
-        class M(BlockWrapper):
-            def setup(self) -> None:
-                pass
-
-            def preprocess(self, *args: Any, **kwargs: Any) -> Any:
-                pass
-
-
 class TestBaseRunner(unittest.TestCase):
     def setUp(self) -> None:
         class DemoRunner(BaseRunner):

@@ -45,7 +45,7 @@ class {{.Class}}(BlockWrapper):
         self.weight = weight
         self.logger.info(f"Block initialized with weight={weight}")
 
-    async def preprocess(
+    def preprocess(
         self,
         input1: T.String,
         input2: T.Number,
@@ -74,7 +74,7 @@ class {{.Class}}(BlockWrapper):
 
         return {"input1": input1, "input2": input2}
 
-    async def inference(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
+    def inference(self, input1: T.String, input2: T.Number) -> Dict[str, Any]:
         """Run your core block logic. Called per request.
 
         Arguments here match the keys returned by preprocess().
@@ -89,7 +89,7 @@ class {{.Class}}(BlockWrapper):
 
         return {"result": result}
 
-    async def postprocess(self, result: int) -> Dict[str, T.Data]:
+    def postprocess(self, result: int) -> Dict[str, T.Data]:
         """Format results as output datatypes. Called per request.
 
         Arguments here match the keys returned by inference().
