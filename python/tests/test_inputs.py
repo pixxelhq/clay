@@ -223,6 +223,16 @@ def test_a_raster_given_by_stac_url_keeps_its_value_and_ignores_the_default(valu
     assert resolved[0]["stac_url"] == STAC_URL
 
 
+def test_a_raster_with_both_a_value_and_a_stac_url_is_passed_on_as_sent() -> None:
+    declared = {"raster": {**RASTER["raster"], "default": "s3://b/default.tif"}}
+    entry = {"name": "raster", "value": "s3://b/scene.tif", "stac_url": STAC_URL}
+
+    resolved = resolve_inputs([entry], [], declared, required=["raster"])
+
+    assert resolved[0]["value"] == "s3://b/scene.tif"
+    assert resolved[0]["stac_url"] == STAC_URL
+
+
 def test_an_input_without_a_format_is_an_error() -> None:
     with pytest.raises(InputError, match='input "text" has no format in clay.yaml'):
         resolve_inputs({"text": "x"}, [], {"text": {"name": "text"}})
