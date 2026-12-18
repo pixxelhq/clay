@@ -326,11 +326,12 @@ error: version 9.9.9 of block "myblock" not found
 
 Commands for managing block assets in cloud storage. The remote location is specified with a single `--url` flag.
 
-Supported URL form (AWS S3 virtual-hosted HTTPS):
+Supported URL forms:
 
-- `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/`
+- `s3://<bucket>/<prefix>/`: the region comes from `AWS_REGION` or the profile, and `AWS_ENDPOINT_URL` points it at MinIO or another S3-compatible store.
+- `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/`: AWS, with the region in the host. `upload-catalog` takes only this form.
 
-The region must be in the URL. `s3://` URIs, other hosts (including path-style `https://s3.<region>.amazonaws.com/<bucket>/` URLs and hosts without a region), and URLs with a query string or fragment are rejected. See [Block Assets](block-assets.md).
+Other hosts (including path-style `https://s3.<region>.amazonaws.com/<bucket>/` URLs and hosts without a region), and URLs with a query string or fragment are rejected. See [Block Assets](block-assets.md).
 
 ### Upload Assets
 

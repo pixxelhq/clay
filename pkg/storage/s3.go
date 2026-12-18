@@ -16,8 +16,9 @@ import (
 
 // S3Config holds S3-specific configuration
 type S3Config struct {
-	Region string
-	Bucket string
+	Region   string
+	Bucket   string
+	Endpoint string
 }
 
 // s3Client interface for testing
@@ -40,6 +41,10 @@ func NewS3Provider(config S3Config) (*S3Provider, error) {
 	awsConfig := &aws.Config{}
 	if config.Region != "" {
 		awsConfig.Region = aws.String(config.Region)
+	}
+	if config.Endpoint != "" {
+		awsConfig.Endpoint = aws.String(config.Endpoint)
+		awsConfig.S3ForcePathStyle = aws.Bool(true)
 	}
 
 	// SharedConfigEnable makes the SDK honor AWS_PROFILE / ~/.aws/config,
