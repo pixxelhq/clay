@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import logging
 import os
 from abc import abstractmethod
@@ -85,8 +86,19 @@ class BlockWrapper:
         if parameters is not None:
             parameters = filter(lambda x: len(x) > 0, parameters)
             for param in parameters:
+                if "default" not in param:
+                    self._require_setup_default(param["name"])
+                    continue
                 self.params[param["name"]] = cast_inputs(param["default"], param["type"].lower())
         self.setup(**self.params)
+
+    def _require_setup_default(self, name: str) -> None:
+        """A parameter without `default` in clay.yaml takes the Python default of setup()."""
+        setup_arg = inspect.signature(self.setup).parameters.get(name)
+        if setup_arg is None or setup_arg.default is inspect.Parameter.empty:
+            raise ValueError(
+                f'parameter "{name}" in clay.yaml has no default; add `default:`, or give setup() a default for it'
+            )
 
     @cached_property
     def wrap_inputs(self) -> bool:

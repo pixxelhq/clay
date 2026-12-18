@@ -160,6 +160,10 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   that Clay cannot read names its HTTP status, so a proxy's `502` page is
   not mistaken for a wrong URL.
 - Fixed typos in `clay push` errors ("Serching", "does not exists").
+- A `parameters` entry without `default` no longer stops the block with
+  `KeyError: 'default'`. The Python default of that `setup()` argument
+  applies; without one, the block stops before `setup()` with
+  `parameter "threshold" in clay.yaml has no default`.
 
 ## v1.5.0 - 2026-11-19
 ### Upgrading

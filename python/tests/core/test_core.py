@@ -31,6 +31,40 @@ def test_blocking_method_override() -> None:
                 pass
 
 
+
+class ThresholdBlock(BlockWrapper):
+    def setup(self, threshold: float = 0.3) -> None:
+        self.threshold = threshold
+
+    async def preprocess(self, *args: Any, **kwargs: Any) -> Any:
+        pass
+
+
+def _spec(parameter: dict) -> dict:
+    return {"name": "threshold-block", "inputs": [], "outputs": [], "parameters": [parameter]}
+
+
+def test_a_parameter_default_is_passed_to_setup() -> None:
+    block = ThresholdBlock(config=_spec({"name": "threshold", "type": "float", "default": "0.7"}))
+
+    assert block.threshold == 0.7
+
+
+def test_a_parameter_without_default_takes_the_setup_default() -> None:
+    block = ThresholdBlock(config=_spec({"name": "threshold", "type": "float"}))
+
+    assert block.threshold == 0.3
+
+
+def test_a_parameter_without_any_default_stops_before_setup() -> None:
+    class NoDefaultBlock(ThresholdBlock):
+        def setup(self, threshold: float) -> None:
+            raise AssertionError("setup() must not run")
+
+    with pytest.raises(ValueError, match=r'^parameter "threshold" in clay.yaml has no default; add `default:`'):
+        NoDefaultBlock(config=_spec({"name": "threshold", "type": "float"}))
+
+
 class TestBaseRunner(unittest.TestCase):
     def setUp(self) -> None:
         class DemoRunner(BaseRunner):
