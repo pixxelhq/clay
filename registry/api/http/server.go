@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -9,8 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"sync/atomic"
-	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -29,20 +26,12 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-const (
-	databaseStartupTimeout = 60 * time.Second
-	healthCheckTimeout     = 2 * time.Second
-)
-
 type Server struct {
 	Router *gin.Engine
 	Cfg    *config.Config
 	Store  store.Store
 
 	Block block.Service
-
-	db            *sql.DB
-	databaseReady atomic.Bool
 }
 
 func NewServer() *Server {
@@ -59,25 +48,14 @@ func (svr *Server) Init() {
 	requireFn(
 		svr.LoadConfig,
 		svr.InitLogger,
+		svr.RunMigration,
 		svr.ConfigureStore,
 		svr.ConfigureService,
-		svr.MapHealthRoutes,
 		svr.MapRoutes,
+		svr.MapHealthRoutes,
 		svr.ConfigureSwagger,
 		svr.ConfigureMetric,
 	)
-}
-
-func (svr *Server) PrepareDatabase() error {
-	if err := svr.waitForDatabase(svr.db.PingContext, databaseStartupTimeout); err != nil {
-		return err
-	}
-	if err := svr.RunMigration(); err != nil {
-		return err
-	}
-	svr.databaseReady.Store(true)
-	log.Info("database is ready")
-	return nil
 }
 
 func (svr *Server) LoadConfig() error {
@@ -109,59 +87,23 @@ func (svr *Server) dbConnError(err error) error {
 		reason = pqErr.Code.Name()
 	case errors.As(err, &opErr):
 		reason = opErr.Err.Error()
-	case errors.Is(err, context.DeadlineExceeded):
-		reason = "timed out"
 	}
 	return fmt.Errorf("cannot connect to database %q on host %q: %s", svr.Cfg.DBName, svr.Cfg.DBHost, reason)
 }
 
-// A pq.Connector does not connect yet, so this works before the database is
-// up, and unlike sql.Open it lets a ping's context cut off a dial that hangs.
 func (svr *Server) ConfigureStore() error {
-	connector, err := pq.NewConnector(svr.dsn())
+	conn, err := sql.Open("postgres", svr.dsn())
 	if err != nil {
 		return svr.dbConnError(err)
 	}
-	conn := sql.OpenDB(connector)
 
-	svr.db = conn
+	err = conn.Ping()
+	if err != nil {
+		return svr.dbConnError(err)
+	}
+
 	svr.Store = store.NewStore(conn)
 	return nil
-}
-
-func (svr *Server) waitForDatabase(ping func(context.Context) error, timeout time.Duration) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	deadline, _ := ctx.Deadline()
-	delay := 500 * time.Millisecond
-	for attempt := 1; ; attempt++ {
-		attemptCtx, cancelAttempt := context.WithTimeout(ctx, healthCheckTimeout)
-		err := pingWithin(attemptCtx, ping)
-		cancelAttempt()
-		if err == nil {
-			return nil
-		}
-		connErr := svr.dbConnError(err)
-		if time.Now().Add(delay).After(deadline) {
-			return fmt.Errorf("%w (gave up after %s)", connErr, timeout)
-		}
-		log.Errorf("%v; retry %d in %s", connErr, attempt, delay)
-		time.Sleep(delay)
-		delay = min(delay*2, 5*time.Second)
-	}
-}
-
-// lib/pq answers a context that ends by asking the server to cancel, so a
-// ping to a database that does not answer would block past the deadline.
-func pingWithin(ctx context.Context, ping func(context.Context) error) error {
-	result := make(chan error, 1)
-	go func() { result <- ping(ctx) }()
-	select {
-	case err := <-result:
-		return err
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 func (svr *Server) RunMigration() error {
@@ -177,15 +119,10 @@ func (svr *Server) RunMigration() error {
 
 	defer m.Close()
 
-	return applyMigrations(m.Up)
-}
-
-// A failed migration stops the server and is never rolled back: a rollback
-// would run the down migration of the last migration that worked.
-func applyMigrations(up func() error) error {
-	if err := up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("running migrations: %w", err)
 	}
+
 	return nil
 }
 
@@ -226,7 +163,7 @@ func (svr *Server) MapHealthRoutes() error {
 		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 	svr.Router.GET("/healthz", func(ctx *gin.Context) {
-		if !svr.databaseAvailable(ctx) {
+		if err := svr.Store.Ping(ctx.Request.Context()); err != nil {
 			ctx.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
 			return
 		}
@@ -235,29 +172,6 @@ func (svr *Server) MapHealthRoutes() error {
 	return nil
 }
 
-func (svr *Server) databaseAvailable(ctx context.Context) bool {
-	if !svr.databaseReady.Load() {
-		return false
-	}
-	ctx, cancel := context.WithTimeout(ctx, healthCheckTimeout)
-	defer cancel()
-	return pingWithin(ctx, svr.db.PingContext) == nil
-}
-
-func (svr *Server) requireDatabaseReady(ctx *gin.Context) {
-	if !svr.databaseReady.Load() {
-		ctx.AbortWithStatusJSON(http.StatusServiceUnavailable, &RegistryResponse[any]{
-			Error: "the registry is waiting for its database",
-		})
-		return
-	}
-	ctx.Next()
-}
-
-func (svr *Server) Listen() (net.Listener, error) {
-	return net.Listen("tcp", fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
-}
-
-func (svr *Server) Serve(listener net.Listener) error {
-	return svr.Router.RunListener(listener)
+func (svr *Server) Start() error {
+	return svr.Router.Run(fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
 }

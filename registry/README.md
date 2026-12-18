@@ -87,19 +87,15 @@ migrations relative to the current directory.
 Once the service is running, the Swagger UI is available at
 `http://localhost:<port>/swagger/index.html` (port comes from `app.env`).
 
-The server starts listening before it connects to the database. It retries
-the database for up to 60 seconds, then runs the migrations. If the database
-is still not reachable, the server exits.
+If the database cannot be reached when the server starts, the server exits.
 
 Health endpoints:
 
-- `GET /ping` returns `{"status": "ok"}` while the server serves HTTP. It does
-  not check the database; use it for a liveness probe.
+- `GET /ping` returns `{"status": "ok"}`. It does not check the database; use
+  it for a liveness probe.
 - `GET /healthz` returns `{"status": "ok"}` when the database can be reached,
-  and 503 with `{"status": "unavailable"}` when it cannot, including while the
-  server waits for the database on startup. Use it for a readiness probe.
-
-Until the database is ready, the `/v1/` endpoints return 503.
+  and 503 with `{"status": "unavailable"}` when it cannot. Use it for a
+  readiness probe.
 
 The server runs gin in release mode. Set `GIN_MODE=debug` for gin's debug
 output.

@@ -102,7 +102,6 @@ func TestCreate(t *testing.T) {
 			svr := NewServer()
 			svr.LoadConfig()
 			svr.Block = block
-			svr.databaseReady.Store(true)
 			svr.MapRoutes()
 
 			data, err := json.Marshal(tc.body)
@@ -177,7 +176,6 @@ func TestGetBlocksWithLatestVersion(t *testing.T) {
 			svr := NewServer()
 			svr.LoadConfig()
 			svr.Block = block
-			svr.databaseReady.Store(true)
 			svr.MapRoutes()
 
 			tc.setupMocks(block)
@@ -252,7 +250,6 @@ func TestGetBlockByName(t *testing.T) {
 			svr := NewServer()
 			svr.LoadConfig()
 			svr.Block = block
-			svr.databaseReady.Store(true)
 			svr.MapRoutes()
 
 			tc.setupMocks(block)
@@ -330,7 +327,6 @@ func TestGetBlockByNameAndVersion(t *testing.T) {
 			svr := NewServer()
 			svr.LoadConfig()
 			svr.Block = block
-			svr.databaseReady.Store(true)
 			svr.MapRoutes()
 
 			tc.setupMocks(block)

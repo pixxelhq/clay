@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"sync"
 
 	"github.com/pixxelhq/clay/registry/api/http"
 
@@ -15,24 +16,20 @@ import (
 // @license.url			https://www.apache.org/licenses/LICENSE-2.0.html
 // @host				localhost:8080
 func main() {
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 1)
+	wg := sync.WaitGroup{}
 
 	httpSvr := http.NewServer()
 	httpSvr.Init()
 
-	listener, err := httpSvr.Listen()
+	go func() {
+		err := httpSvr.Start()
+		errCh <- err
+		wg.Done()
+	}()
+
+	err := <-errCh
 	if err != nil {
 		log.Fatal(err)
 	}
-
-	go func() {
-		errCh <- httpSvr.Serve(listener)
-	}()
-	go func() {
-		if err := httpSvr.PrepareDatabase(); err != nil {
-			errCh <- err
-		}
-	}()
-
-	log.Fatal(<-errCh)
 }

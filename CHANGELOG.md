@@ -55,9 +55,6 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `--input-uri`; rebuild it with `clay build` to use the new form.
 
 ### Bug Fixes
-- The registry no longer stops when Postgres is not ready yet. It serves HTTP
-  at once and retries the database for up to 60 seconds before it runs the
-  migrations. Until the database is ready, the `/v1/` endpoints return 503.
 - The registry runs gin in release mode, so its logs no longer have gin's
   debug warnings. Set `GIN_MODE=debug` to get them back.
 - A failed migration stops the registry and is no longer rolled back. The
