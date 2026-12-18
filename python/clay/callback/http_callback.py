@@ -14,7 +14,7 @@ class HTTPCallback(CallbackInterface):
     """
     HTTP implementation of the callback interface.
     
-    This class sends callbacks as HTTP PATCH requests to a specified endpoint.
+    This class sends callbacks as HTTP POST requests to a specified endpoint.
     """
 
     def __init__(
@@ -26,10 +26,10 @@ class HTTPCallback(CallbackInterface):
             retry_status_forcelist: Optional[List[int]] = None,
     ):
         """
-        Initialize HTTP callback with an endpoint prefix.
+        Initialize HTTP callback with an endpoint.
         
         Args:
-            callback_endpoint_prefix: The base URL prefix for callbacks
+            callback_endpoint: The URL that callbacks are sent to
             headers: Optional custom headers to include in requests
             retry_total: Number of retries to attempt
             retry_backoff_factor: Backoff factor for retry delay calculation
@@ -83,8 +83,6 @@ class HTTPCallback(CallbackInterface):
         Returns:
             bool: True if the callback was sent successfully, False otherwise
         """
-        # Prepare the callback URL
-
         # Convert callback data to JSON
         block_payload = callback_data.model_dump(exclude_none=True)
         callback_payload = {

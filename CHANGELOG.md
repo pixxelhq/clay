@@ -5,6 +5,14 @@ All notable changes to the Clay SDK and CLI are recorded here. Both artifacts sh
 The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). Versions follow [PEP 440](https://peps.python.org/pep-0440/) so the same string works for PyPI and for GitHub tags (`v1.9.0`, `v1.9.0rc1`).
 
 ## Unreleased
+### Upgrading
+- The block sends callbacks only when `CALLBACK_ENDPOINT` is set to a URL.
+  The default was `http://localhost:3000/callback`, so a run without an
+  orchestrator logged `Error sending callback` lines and waited about a second
+  for each callback. If something listens on that URL without
+  `CALLBACK_ENDPOINT` being set, set `CALLBACK_ENDPOINT=http://localhost:3000/callback`.
+  The `sending callback for success` log line is removed.
+
 ### New Features
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
   `<name>:<version>` from `clay.yaml` as `<host>/<name>:<version>` and pushes
@@ -74,8 +82,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   and `--output-dir` flags as an image run. Parameters come from `clay.yaml` in the project, so a change there
   applies to the next run without a build. A module that fails to import
   gives a hint with the install command.
-- An empty `CALLBACK_ENDPOINT` turns the block's callbacks off. When it is not
-  set, the default is still `http://localhost:3000/callback`.
+- In a terminal, the block logs text lines, such as
+  `07:48:22 INFO MyBlock: Running inference`, instead of JSON lines.
+  `clay run` and `clay run --local` turn this on when their own stderr is a
+  terminal. Other runs, such as in an orchestrator, still log JSON lines.
+  `CLAY_LOG_FORMAT=text` or `json` chooses the format; `clay run` passes it
+  from your shell to the block. JSON lines keep emoji
+  and other non-ASCII text as is, instead of `\ud83c\udfac` escapes.
 
 ### Bug Fixes
 - `clay block describe` with a block that is not in the registry exits with

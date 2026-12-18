@@ -83,7 +83,7 @@ class RunnerConfig:
         self._get_local_artifact_download_path = os.getenv(self._get_local_artifact_download_path_env_key,
                                                            "/tmp/inputs")
         self._block_config = yaml_to_namespace(config_path)
-        self._callback_endpoint = os.getenv(self._callback_endpoint_env_key, "http://localhost:3000/callback")
+        self._callback_endpoint = os.getenv(self._callback_endpoint_env_key, "")
         self._callback_headers = json.loads(os.getenv(self._callback_headers_env_key, "{}"))
         self._remote_output_path = os.getenv(self._remote_output_path_env_key, "/tmp/clay/outputs")
         self._remote_input_path = os.getenv(self._remote_input_path_env_key, "/tmp/clay/inputs")
@@ -254,7 +254,6 @@ class JobRunner(BaseRunner):
         self.logger.info("✅ processing input artifacts completed")
 
     def success(self) -> Any:
-        self._logger.info("sending callback for success")
         self._callback_handler.send(
             id=self._params.get_execution_id(),
             outputs=self._get_output_list(),

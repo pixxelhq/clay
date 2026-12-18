@@ -252,38 +252,29 @@ clay run -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... --input-file test
 
 Without an image name, `clay run` runs `ndvi:v0.0.1`, the image that `clay build` made. For temporary credentials, also pass `-e AWS_SESSION_TOKEN=...`. To set the region, pass `-e AWS_DEFAULT_REGION=...`. `-e NAME` without a value passes the value of `NAME` from your shell, as with `docker run`.
 
-The block logs one JSON object per line. The log level is `DEBUG`, so the log includes a `WARNING` line, `Using existing logger without re-initialising.`, when the block is created, and `DEBUG` lines with each callback and its payload. The `Processing item` line is printed by the runner, not logged. The output looks like this (callback payloads and errors are shortened):
+In a terminal, the block logs one text line per event; see [Logging](logging.md#log-formats). The log level is `DEBUG`, so the log includes a `WARNING` line, `Using existing logger without re-initialising.`, when the block is created. The `Processing item` line is printed by the runner, not logged. The output looks like this:
 
 ```text
 🧐 Searching image ndvi:v0.0.1
 Using configuration located at: /clay.yaml
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.644313Z", "logger": "Ndvi", "loc": "runner.py:start:351", "message": "\ud83c\udfac starting clay job runner version: 1.5.0"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.644827Z", "logger": "Ndvi", "loc": "runner.py:_init_block:190", "message": "initializing block constructor"}
-{"level": "WARNING", "timestamp": "2026-11-24T07:52:00.647785Z", "logger": "Ndvi", "loc": "logger.py:ClayLogger:238", "message": "Using existing logger without re-initialising."}
-{"level": "DEBUG", "timestamp": "2026-11-24T07:52:00.647984Z", "logger": "Ndvi", "loc": "core.py:run_setup:78", "message": "Setting environment variable SAMPLE_ENV from config"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.648065Z", "logger": "Ndvi", "loc": "runner.py:_init_block:192", "message": "initializing block constructor completed"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.648125Z", "logger": "Ndvi", "loc": "runner.py:_collect_inputs:211", "message": "parsing inputs"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.651231Z", "logger": "Ndvi", "loc": "runner.py:_collect_inputs:218", "message": "processing input artifacts..."}
+07:52:00 INFO Ndvi: 🎬 starting clay job runner version: 1.5.0
+07:52:00 INFO Ndvi: initializing block constructor
+07:52:00 WARNING Ndvi: Using existing logger without re-initialising.
+07:52:00 DEBUG Ndvi: Setting environment variable SAMPLE_ENV from config
+07:52:00 INFO Ndvi: initializing block constructor completed
+07:52:00 INFO Ndvi: parsing inputs
+07:52:00 INFO Ndvi: processing input artifacts...
 Processing item: raster with source path: s3://my-bucket/sentinel-2/latest_data.tiff
-{"level": "INFO", "timestamp": "2026-11-24T07:52:00.657537Z", "logger": "Ndvi", "loc": "runner.py:_collect_inputs:221", "message": "\u2705 processing input artifacts completed"}
-{"level": "DEBUG", "timestamp": "2026-11-24T07:52:00.658314Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Sending callback to http://localhost:3000/callback"}
-{"level": "DEBUG", "timestamp": "2026-11-24T07:52:00.658395Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Callback payload: {\"data\": {\"id\": \"default_execution_id\", \"inputs\": [...], \"progress\": 0, \"start_time\": \"2026-11-24T07:52:00.644807+00:00\", \"metadata\": {}, \"status\": \"inprogress\"}}"}
-{"level": "ERROR", "timestamp": "2026-11-24T07:52:01.869993Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Error sending callback: HTTPConnectionPool(host='localhost', port=3000): Max retries exceeded with url: /callback (...)"}
-{"level": "WARNING", "timestamp": "2026-11-24T07:52:01.870456Z", "logger": "Ndvi", "loc": "block.py:preprocess:14", "message": "In pre-process. Use self.logger for all logging. Avoid print statements"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.870520Z", "logger": "Ndvi", "loc": "block.py:preprocess:20", "message": "preprocess has been completed, moving on to inference"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.875484Z", "logger": "Ndvi", "loc": "block.py:inference:27", "message": "looking for band B04 in raster band-list"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.876818Z", "logger": "Ndvi", "loc": "block.py:inference:27", "message": "looking for band B08 in raster band-list"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.876965Z", "logger": "Ndvi", "loc": "block.py:inference:31", "message": "shape of calculated ndvi raster: (1390, 2834)"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.877000Z", "logger": "Ndvi", "loc": "block.py:inference:32", "message": "inference has been completed, moving on to postprocess"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.877090Z", "logger": "Ndvi", "loc": "block.py:postprocess:37", "message": "In postprocessing"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:01.879680Z", "logger": "Ndvi", "loc": "runner.py:success:224", "message": "sending callback for success"}
-{"level": "DEBUG", "timestamp": "2026-11-24T07:52:01.879915Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Sending callback to http://localhost:3000/callback"}
-{"level": "DEBUG", "timestamp": "2026-11-24T07:52:01.879959Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Callback payload: {\"data\": {\"id\": \"default_execution_id\", \"outputs\": [...], \"progress\": 100, \"start_time\": \"2026-11-24T07:52:00.644807+00:00\", \"end_time\": \"2026-11-24T07:52:01.879825+00:00\", \"metadata\": {}, \"status\": \"completed\"}}"}
-{"level": "ERROR", "timestamp": "2026-11-24T07:52:03.090005Z", "logger": "Ndvi", "loc": "http_callback.py:_log:69", "message": "Error sending callback: HTTPConnectionPool(host='localhost', port=3000): Max retries exceeded with url: /callback (...)"}
-{"level": "INFO", "timestamp": "2026-11-24T07:52:03.092454Z", "logger": "Ndvi", "loc": "runner.py:_create_output_json_files:293", "message": "Created output spec file: /tmp/clay/outputs/result/spec.json"}
+07:52:00 INFO Ndvi: ✅ processing input artifacts completed
+07:52:01 WARNING Ndvi: In pre-process. Use self.logger for all logging. Avoid print statements
+07:52:01 INFO Ndvi: preprocess has been completed, moving on to inference
+07:52:01 INFO Ndvi: looking for band B04 in raster band-list
+07:52:01 INFO Ndvi: looking for band B08 in raster band-list
+07:52:01 INFO Ndvi: shape of calculated ndvi raster: (1390, 2834)
+07:52:01 INFO Ndvi: inference has been completed, moving on to postprocess
+07:52:01 INFO Ndvi: In postprocessing
+07:52:01 INFO Ndvi: Created output spec file: /tmp/clay/outputs/result/spec.json
 ```
-
-The `Error sending callback` lines are expected when no orchestrator listens on `CALLBACK_ENDPOINT`; see [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint).
 
 The runner copies each output file to `$REMOTE_OUTPUT_PATH/<output name>/`. The default `REMOTE_OUTPUT_PATH` is `/tmp/clay/outputs`, so here the result is at `/tmp/clay/outputs/result/result.tif` inside the container. `clay run` removes the container when it exits, so to keep the result, add `--output-dir ./out` to copy `/tmp/clay/outputs` to `./out`, or set an S3 location, for example `-e REMOTE_OUTPUT_PATH=s3://my-bucket/ndvi-outputs/`. See [REMOTE_OUTPUT_PATH](env-requirements.md#6-remote_output_path).
 

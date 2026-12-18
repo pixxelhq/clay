@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -144,5 +145,25 @@ func TestExistingDockerfile(t *testing.T) {
 	}
 	if got := existingDockerfile(projectDir); got != want {
 		t.Errorf("existing Dockerfile: got %q, want %q", got, want)
+	}
+}
+
+func TestLogFormatEnv(t *testing.T) {
+	tests := []struct {
+		shell    string
+		terminal bool
+		want     []string
+	}{
+		{"", true, []string{"CLAY_LOG_FORMAT=text"}},
+		{"", false, nil},
+		{"json", true, []string{"CLAY_LOG_FORMAT=json"}},
+		{"text", false, []string{"CLAY_LOG_FORMAT=text"}},
+	}
+	for _, tt := range tests {
+		t.Setenv("CLAY_LOG_FORMAT", tt.shell)
+		got := logFormatEnv(tt.terminal)
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("CLAY_LOG_FORMAT=%q, terminal=%v: got %q, want %q", tt.shell, tt.terminal, got, tt.want)
+		}
 	}
 }

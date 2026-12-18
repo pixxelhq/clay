@@ -3,6 +3,7 @@ import json
 import logging
 import logging.config
 import logging.handlers
+import os
 import sys
 import warnings
 from datetime import datetime
@@ -19,7 +20,7 @@ def stringify(obj: Any) -> str:
     if isinstance(obj, str):
         return obj
     try:
-        return json.dumps(obj)
+        return json.dumps(obj, ensure_ascii=False)
     except TypeError:
         return str(obj)
 
@@ -85,6 +86,15 @@ class JSONFormatter(logging.Formatter):
 
 
 _default_formatter = JSONFormatter()
+_text_formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s", datefmt="%H:%M:%S")
+
+
+def console_formatter() -> logging.Formatter:
+    """Text in a terminal and JSON lines otherwise; CLAY_LOG_FORMAT=text or json picks one."""
+    log_format = os.environ.get("CLAY_LOG_FORMAT", "").strip().lower()
+    if log_format not in ("text", "json"):
+        log_format = "text" if sys.stderr.isatty() else "json"
+    return _text_formatter if log_format == "text" else _default_formatter
 
 
 def raise_param_deprecation_warning(param_name: str, msg: Union[str, None] = None) -> None:
@@ -202,7 +212,7 @@ def ClayLogger(
     create_buffer_handler: Optional[bool] = None,
     create_user_logs_handler: Optional[bool] = None,
 ) -> Logger:
-    """Creates a Python logger with `logger_name` and `level` with JSON output.
+    """Creates a Python logger with `logger_name` and `level` that logs to stderr as text or JSON lines (see `console_formatter`).
 
     USAGE
     -----
@@ -238,7 +248,7 @@ def ClayLogger(
     logger = logging.getLogger(logger_name)
     logger.setLevel(level)
     logger.propagate = propagate
-    add_console_handler(logger, level=level)
+    add_console_handler(logger, level=level, formatter=console_formatter())
     return logger
 
 

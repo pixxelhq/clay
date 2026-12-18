@@ -263,7 +263,7 @@ Build and test the block locally.
     python tests/test_block.py
     ```
 
-    This runs the block in your virtual environment with the inputs in `tests/sample_block_inputs.json`. `pytest` runs the same test. It uses the same defaults as the image, so it writes inputs and outputs under `/tmp` and logs `Error sending callback` lines (see the note below).
+    This runs the block in your virtual environment with the inputs in `tests/sample_block_inputs.json`. `pytest` runs the same test. It uses the same defaults as the image, so it writes inputs and outputs under `/tmp`.
 
 * **Run without Docker, with your inputs**
 
@@ -281,28 +281,23 @@ Build and test the block locally.
 
     Or set each input with `--input name=value`, for example `clay run --input input1=starting-point --input input2=5`. Run it in the project folder: `clay run` reads `clay.yaml`. Without an image name, it runs `<name>:<version>` from `clay.yaml`, the image that `clay build` made.
 
-    The block prints `Using configuration located at: /clay.yaml` and one JSON log line per event on stderr. The log level is `DEBUG`, so the lines include:
+    The block prints `Using configuration located at: /clay.yaml` and its logs on stderr. In a terminal, each log line is text: the time, the level, the logger name and the message; see [Logging](logging.md#log-formats). The log level is `DEBUG`, so the lines include:
 
     * the runner's own steps, such as `initializing block constructor` and `parsing inputs`;
     * one `WARNING` line, `Using existing logger without re-initialising.`, when the block is created. It is expected; see [Logging](logging.md#where-logs-go);
-    * `DEBUG` lines with each callback sent to `CALLBACK_ENDPOINT` and its payload;
     * your block's own log lines.
 
-    The last lines look like this (the callback payload and the error message are shortened):
+    The last lines look like this:
     ```
-    {"level": "INFO", "timestamp": "2026-11-24T07:48:22.468035Z", "logger": "MyBlock", "loc": "block.py:preprocess:69", "message": "Preprocessing: input1=starting-point, input2=5"}
-    {"level": "INFO", "timestamp": "2026-11-24T07:48:22.468246Z", "logger": "MyBlock", "loc": "block.py:inference:85", "message": "Running inference"}
-    {"level": "INFO", "timestamp": "2026-11-24T07:48:22.468430Z", "logger": "MyBlock", "loc": "block.py:postprocess:108", "message": "Postprocessing: result=25"}
-    {"level": "INFO", "timestamp": "2026-11-24T07:48:22.469237Z", "logger": "MyBlock", "loc": "runner.py:success:224", "message": "sending callback for success"}
-    {"level": "DEBUG", "timestamp": "2026-11-24T07:48:22.470025Z", "logger": "MyBlock", "loc": "http_callback.py:_log:69", "message": "Sending callback to http://localhost:3000/callback"}
-    {"level": "DEBUG", "timestamp": "2026-11-24T07:48:22.470179Z", "logger": "MyBlock", "loc": "http_callback.py:_log:69", "message": "Callback payload: {\"data\": {\"id\": \"default_execution_id\", \"outputs\": [...], \"progress\": 100, \"start_time\": \"2026-11-24T07:48:21.241344+00:00\", \"end_time\": \"2026-11-24T07:48:22.469641+00:00\", \"metadata\": {}, \"status\": \"completed\"}}"}
-    {"level": "ERROR", "timestamp": "2026-11-24T07:48:23.687763Z", "logger": "MyBlock", "loc": "http_callback.py:_log:69", "message": "Error sending callback: HTTPConnectionPool(host='localhost', port=3000): Max retries exceeded with url: /callback (...)"}
-    {"level": "INFO", "timestamp": "2026-11-24T07:48:23.690299Z", "logger": "MyBlock", "loc": "runner.py:_create_output_json_files:293", "message": "Created output spec file: /tmp/clay/outputs/output1/spec.json"}
+    07:48:22 INFO MyBlock: Preprocessing: input1=starting-point, input2=5
+    07:48:22 INFO MyBlock: Running inference
+    07:48:22 INFO MyBlock: Postprocessing: result=25
+    07:48:22 INFO MyBlock: Created output spec file: /tmp/clay/outputs/output1/spec.json
     ```
 
     On stdout, the block prints only its outputs, as one JSON object: `{"output1": 25}`. Add `--output-dir ./out` to copy the output files to `./out`.
 
-    > **Note:** `Error sending callback` lines for `localhost:3000` are expected when running locally. The callback is only used when an orchestrator runs the block; see [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint).
+    The block sends no callbacks unless `CALLBACK_ENDPOINT` is set; an orchestrator sets it. See [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint).
 
 
 

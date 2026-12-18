@@ -2,7 +2,9 @@ import json
 import logging
 from unittest import TestCase
 
-from clay.logger import ClayLogger
+import pytest
+
+from clay.logger import ClayLogger, console_formatter
 
 
 class TestClayLogger(TestCase):
@@ -96,3 +98,39 @@ def test_existing_logger_is_reused_with_warning(capsys) -> None:
     assert first is second
     out = capsys.readouterr().err
     assert "Using existing logger without re-initialising" in out
+
+
+def test_json_lines_keep_emoji_unescaped(capsys, monkeypatch) -> None:
+    monkeypatch.delenv("CLAY_LOG_FORMAT", raising=False)
+    logger = ClayLogger(logger_name="test-emoji")
+    logger.info("✅ done")
+    line = capsys.readouterr().err.strip()
+    assert "✅ done" in line
+    assert json.loads(line)["message"] == "✅ done"
+
+
+@pytest.mark.parametrize(
+    "log_format, terminal, want",
+    [
+        ("", False, "json"),
+        ("", True, "text"),
+        ("json", True, "json"),
+        ("text", False, "text"),
+        ("TEXT", False, "text"),
+        ("yaml", True, "text"),
+        ("yaml", False, "json"),
+    ],
+)
+def test_console_formatter_picks_text_in_a_terminal_or_from_clay_log_format(
+    monkeypatch, log_format, terminal, want
+) -> None:
+    monkeypatch.setenv("CLAY_LOG_FORMAT", log_format)
+    monkeypatch.setattr("sys.stderr.isatty", lambda: terminal)
+    record = logging.LogRecord("block", logging.INFO, "block.py", 1, "hello", None, None)
+
+    line = console_formatter().format(record)
+
+    if want == "json":
+        assert json.loads(line)["message"] == "hello"
+    else:
+        assert line.endswith(" INFO block: hello")

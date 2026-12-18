@@ -374,7 +374,8 @@ def test_input_uri_is_a_silent_alias_of_input_file(run, tmp_path) -> None:
     assert "warning" not in stderr
 
 
-def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run) -> None:
+def test_bad_inputs_exit_with_code_2_before_setup_and_report_a_bad_request(run, monkeypatch) -> None:
+    monkeypatch.setenv("CALLBACK_ENDPOINT", "http://orchestrator.test/callback")
     code, stderr, send, outputs = run("--input", "txt=hi", "--input", "scale=abc")
 
     assert code == 2
@@ -520,8 +521,12 @@ def test_stdout_stays_json_when_a_c_library_prints_to_a_pipe(tmp_path) -> None:
     assert "from C printf" in result.stderr
 
 
-def test_an_empty_callback_endpoint_sends_no_callbacks(run, monkeypatch) -> None:
-    monkeypatch.setenv("CALLBACK_ENDPOINT", "")
+@pytest.mark.parametrize("endpoint", [None, ""], ids=["unset", "empty"])
+def test_no_callback_endpoint_sends_no_callbacks(run, monkeypatch, endpoint) -> None:
+    if endpoint is None:
+        monkeypatch.delenv("CALLBACK_ENDPOINT", raising=False)
+    else:
+        monkeypatch.setenv("CALLBACK_ENDPOINT", endpoint)
 
     with mock.patch("clay.callback.http_callback.requests.Session.post") as post:
         code, _, send, _ = run("--input", "text=ab")

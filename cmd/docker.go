@@ -382,8 +382,23 @@ func runImage(cfg *config.Config, args []string) error {
 	}
 	containerArgs = append(containerArgs, blockInputs.args...)
 
-	opts := docker.RunOptions{Env: envVars, Mounts: blockInputs.mounts, Stdin: blockInputs.stdin, OutputDir: outputDir}
+	env := append(logFormatEnv(isTerminal(os.Stderr)), envVars...)
+	opts := docker.RunOptions{Env: env, Mounts: blockInputs.mounts, Stdin: blockInputs.stdin, OutputDir: outputDir}
 	return docker.Run(image, containerArgs, opts, cfg)
+}
+
+// logFormatEnv passes CLAY_LOG_FORMAT from the shell to the block, or asks for
+// text logs when clay's stderr is a terminal: the block's stderr is a pipe, so
+// it cannot tell. An --env value comes later and wins.
+func logFormatEnv(terminal bool) []string {
+	format := os.Getenv("CLAY_LOG_FORMAT")
+	if format == "" && terminal {
+		format = "text"
+	}
+	if format == "" {
+		return nil
+	}
+	return []string{"CLAY_LOG_FORMAT=" + format}
 }
 
 func imageToRun(args []string, cfg *config.Config) string {
