@@ -184,7 +184,9 @@ tags:
 | **Type** | `list[parameter]` |
 | **Required** | No |
 
-List of parameters passed to the block's `setup()` function during initialization. These are configuration values that remain constant during block execution.
+List of parameters passed to the block's `setup()` function during initialization. Their values come from `clay.yaml` in the image, so they are the same in every run of a block version.
+
+Use a parameter for a fixed setting, such as a window size or a list of bands. For a value that differs between environments, such as the URL of the model weights, read an environment variable in `setup()` with `os.environ`: give its fallback in [`env`](#env), and the orchestrator or `clay run -e` sets the real value. For a value that differs between runs, use an [input](#inputs).
 
 #### Parameter Fields
 
@@ -192,9 +194,9 @@ List of parameters passed to the block's `setup()` function during initializatio
 |-------|------|----------|-------------|
 | `name` | string | Yes | Parameter name (must match the argument name in `setup()`) |
 | `type` | string | Yes | Data type: `str`, `int`, `float`, `bool`, `list`, `dict` |
-| `default` | any | Yes | The value passed to `setup()`. Clay converts it to `type` |
+| `default` | any | No | The value passed to `setup()`. Clay converts it to `type` |
 
-Clay always passes `default` to `setup()`. If a parameter has no `name`, `type` or `default`, the block fails at start with a `KeyError`.
+Clay passes `default` to `setup()`. A parameter without `default` is not passed, so the Python default of that `setup()` argument applies; if the argument has no Python default, the block stops before `setup()` with `ValueError: parameter "threshold" in clay.yaml has no default`. If a parameter has no `name` or `type`, the block fails at start with a `KeyError`.
 
 Clay converts `default` with the Python function for `type`. For `bool` this is `bool()`, so write `true` or `false` without quotes: the quoted string `"false"` becomes `True`. `list` and `dict` values are passed as they are, and an unknown `type` is converted with `str()`.
 
@@ -431,7 +433,7 @@ env:
 | `clay publish`, before the build | Clay CLI, by asking the registry | `name` and `version` are not already published |
 | `clay publish`, after the image is built and pushed | Clay registry | `version` is a semantic version, `kind` is `block`, `type` is `processing`, `source` or `visualization`, and `name`, `apiVersion` and `author` are not empty |
 | Block start, before `setup()` | Python runtime | Each input of the run is declared in `inputs`, required inputs are given, `int`, `float` and `bool` values have that type, the input JSON is valid, and each input has a known `format`. On failure, the block prints one `error:` line for each problem, sends a `bad_request` failure callback and exits with code 2. See [Passing input](env-requirements.md#2-passing-input-input-and-input-file) |
-| Block start | Python runtime | `inputs` and `outputs` exist (a block with no inputs needs `inputs: []`), and each parameter has `name`, `type` and `default` |
+| Block start | Python runtime | `inputs` and `outputs` exist (a block with no inputs needs `inputs: []`), each parameter has `name` and `type`, and a parameter without `default` has a Python default in `setup()` |
 | Before `preprocess()` | Python runtime | The [validation rules](#validation-rules) of `string`, `number` and `date` inputs |
 | After `postprocess()` | Python runtime | Each returned output is declared in `outputs`, and the `properties` keys are valid for its format |
 
