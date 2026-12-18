@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"time"
 
 	"github.com/MakeNowJust/heredoc"
@@ -51,6 +52,9 @@ func listBlockRegistryCmd(_ *cobra.Command, _ []string) error {
 	var blocks registry.Blocks
 	if name != "" {
 		blocks, err = r.GetBlockByName(name)
+		if errors.Is(err, registry.ErrNotFound) {
+			blocks, err = registry.Blocks{}, nil
+		}
 	} else {
 		blocks, err = r.ListBlocks()
 	}

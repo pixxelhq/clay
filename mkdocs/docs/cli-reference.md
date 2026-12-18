@@ -292,6 +292,8 @@ Without flags, `clay block list` shows the latest version of each block: the hig
 
 Both `clay block list` and `clay block describe` read `--clay-registry`, falling back to `CLAY_REGISTRY_HOST` when the flag is omitted (the flag wins when both are set). A `localhost`, `127.0.0.1` or `[::1]` URL without a scheme, such as `localhost:8089`, gets `http://`; any other URL needs `http://` or `https://`.
 
+`clay block list -n` with a name that is not in the registry prints `[]`. With `-v` as well, it looks up that one version, and a missing version is an error, as in `clay block describe`.
+
 ### Describe Block
 
 List all versions of a block or get details for a specific version.
@@ -310,6 +312,13 @@ clay block describe <name> [flags]
 | `--clay-registry` | Clay block registry URL. Required unless `CLAY_REGISTRY_HOST` is set | — |
 
 As with `clay block list`, `-v 0.0.1` and `-v v0.0.1` find the same version. `-v latest` describes the highest version.
+
+A block or version that is not in the registry is an error, and the command exits with code 1:
+
+```console
+error: block "nope" not found
+error: version 9.9.9 of block "myblock" not found
+```
 
 ---
 

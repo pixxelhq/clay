@@ -78,6 +78,12 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   set, the default is still `http://localhost:3000/callback`.
 
 ### Bug Fixes
+- `clay block describe` with a block that is not in the registry exits with
+  `error: block "nope" not found` instead of printing `[]`, and a missing
+  version gives `error: version 9.9.9 of block "myblock" not found`.
+  `clay block list -n` with an unknown name still prints `[]`. The registry
+  now returns 404 for an unknown block, as it already did for an unknown
+  version; that part takes effect when you redeploy the registry.
 - `clay block describe -v`, `clay block list -v` and the `clay publish` check
   for an already published version find a version written with a leading `v`
   or in short form: `v0.0.1` finds `0.0.1`, and `0.1` finds `0.1.0`. Before,

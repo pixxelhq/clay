@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/pixxelhq/clay/pkg/registry"
@@ -157,7 +158,7 @@ func TestDescribeBlock_ServerErrorsPropagate(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
-				respondJSON(t, w, http.StatusNotFound, registry.RegistryResponse[any]{Error: "block not found"})
+				respondJSON(t, w, http.StatusInternalServerError, registry.RegistryResponse[any]{Error: "something went wrong"})
 			})
 
 			args := append([]string{"block", "describe"}, tc.args...)
@@ -165,7 +166,62 @@ func TestDescribeBlock_ServerErrorsPropagate(t *testing.T) {
 			out, err := runViaRoot(t, args...)
 
 			require.Error(t, err)
-			assert.Contains(t, err.Error(), "block not found")
+			assert.Contains(t, err.Error(), "something went wrong")
+			assert.Empty(t, out)
+		})
+	}
+}
+
+func TestDescribeBlock_NotFound(t *testing.T) {
+	notFound := func(t *testing.T, w http.ResponseWriter) {
+		respondJSON(t, w, http.StatusNotFound, registry.RegistryResponse[any]{Error: "not found"})
+	}
+	emptyList := func(t *testing.T, w http.ResponseWriter) {
+		respondJSON(t, w, http.StatusOK, registry.RegistryResponse[registry.Blocks]{Data: registry.Blocks{}})
+	}
+	cases := []struct {
+		name    string
+		args    []string
+		respond func(t *testing.T, w http.ResponseWriter)
+		wantErr string
+	}{
+		{name: "unknown block", args: []string{"nope"}, respond: notFound, wantErr: `block "nope" not found`},
+		{name: "unknown block from a registry that answers with an empty list", args: []string{"nope"}, respond: emptyList, wantErr: `block "nope" not found`},
+		{name: "unknown version", args: []string{"ndvi", "-v", "9.9.9"}, respond: notFound, wantErr: `version 9.9.9 of block "ndvi" not found`},
+		{name: "latest of an unknown block", args: []string{"nope", "-v", "latest"}, respond: notFound, wantErr: `block "nope" not found`},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) { tc.respond(t, w) })
+
+			args := append([]string{"block", "describe"}, tc.args...)
+			out, err := runViaRoot(t, append(args, "--clay-registry", server.URL)...)
+
+			require.Error(t, err)
+			assert.Equal(t, tc.wantErr, err.Error())
+			assert.ErrorIs(t, err, registry.ErrNotFound)
+			assert.Empty(t, out)
+		})
+	}
+}
+
+func TestBlockLookups_A404WithoutARegistryErrorIsNotFromARegistry(t *testing.T) {
+	for _, args := range [][]string{
+		{"block", "list", "-n", "ndvi"},
+		{"block", "describe", "ndvi"},
+		{"block", "describe", "ndvi", "-v", "0.0.1"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			_, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) {
+				respondJSON(t, w, http.StatusNotFound, map[string]string{"message": "Not Found"})
+			})
+
+			out, err := runViaRoot(t, append(args, "--clay-registry", server.URL)...)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "is not from a Clay registry (HTTP 404)")
+			assert.NotErrorIs(t, err, registry.ErrNotFound)
 			assert.Empty(t, out)
 		})
 	}

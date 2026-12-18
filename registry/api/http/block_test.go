@@ -10,6 +10,7 @@ import (
 
 	"github.com/pixxelhq/clay/registry/pkg/block"
 	mock_block "github.com/pixxelhq/clay/registry/pkg/block/mock"
+	rerr "github.com/pixxelhq/clay/registry/pkg/error"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -218,6 +219,19 @@ func TestGetBlockByName(t *testing.T) {
 				assert.Equal(t, "", resp.Error)
 				assert.Len(t, resp.Data, 1)
 				assert.Equal(t, "Test Block", resp.Data[0].Name)
+			},
+		},
+		{
+			name:      "should return 404 for an unknown block",
+			blockName: "nope",
+			setupMocks: func(s *mock_block.MockService) {
+				s.EXPECT().GetBlockByName(gomock.Any(), "nope").Times(1).Return(nil, rerr.NewError(rerr.ErrDoesNotExists, `block "nope" not found`))
+			},
+			checkResponse: func(t *testing.T, recorder *httptest.ResponseRecorder) {
+				assert.Equal(t, http.StatusNotFound, recorder.Code)
+				resp := &RegistryResponse[any]{}
+				require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), resp))
+				assert.Equal(t, `block "nope" not found`, resp.Error)
 			},
 		},
 		{

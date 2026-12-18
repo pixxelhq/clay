@@ -14,6 +14,9 @@ import (
 
 var (
 	ErrAlreadyExists = errors.New("block_already_exists")
+	ErrNotFound      = errors.New("not found")
+
+	errNoRegistryError = errors.New("no registry error in the response")
 )
 
 // Registry is a client for the Clay block registry HTTP API.
@@ -178,6 +181,12 @@ func (r *Registry) GetBlockByName(name string) (Blocks, error) {
 		return nil, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
+		return nil, notARegistryError(url, resp.StatusCode, errNoRegistryError)
+	}
+	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode == http.StatusOK && len(respData.Data) == 0) {
+		return nil, fmt.Errorf("block %q %w", name, ErrNotFound)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to list blocks with name %s: %s", name, respData.Error)
 	}
@@ -223,6 +232,15 @@ func (r *Registry) getBlockVersion(name, version string) (*Block, int, error) {
 		return nil, 0, notARegistryError(url, resp.StatusCode, err)
 	}
 
+	if resp.StatusCode == http.StatusNotFound && respData.Error == "" {
+		return nil, 0, notARegistryError(url, resp.StatusCode, errNoRegistryError)
+	}
+	if resp.StatusCode == http.StatusNotFound && version == "latest" {
+		return nil, resp.StatusCode, fmt.Errorf("block %q %w", name, ErrNotFound)
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, resp.StatusCode, fmt.Errorf("version %s of block %q %w", version, name, ErrNotFound)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, resp.StatusCode, fmt.Errorf("failed to list block with name %s and version %s: %s", name, version, respData.Error)
 	}
@@ -265,7 +283,7 @@ func (r *Registry) versionExists(name, version string) (bool, error) {
 	case http.StatusNotFound:
 		var notFound RegistryResponse[any]
 		if err := json.NewDecoder(resp.Body).Decode(&notFound); err != nil || notFound.Error == "" {
-			return false, notARegistryError(url, resp.StatusCode, errors.New("no registry error in the response"))
+			return false, notARegistryError(url, resp.StatusCode, errNoRegistryError)
 		}
 		return false, nil
 	}

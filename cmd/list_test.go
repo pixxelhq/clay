@@ -138,3 +138,25 @@ func TestListBlockRegistry_ServerErrorsPropagate(t *testing.T) {
 		})
 	}
 }
+
+func TestListBlockRegistry_UnknownNamePrintsAnEmptyList(t *testing.T) {
+	cases := map[string]func(t *testing.T, w http.ResponseWriter){
+		"registry answers 404": func(t *testing.T, w http.ResponseWriter) {
+			respondJSON(t, w, http.StatusNotFound, registry.RegistryResponse[any]{Error: `block "nope" not found`})
+		},
+		"registry answers with an empty list": func(t *testing.T, w http.ResponseWriter) {
+			respondJSON(t, w, http.StatusOK, registry.RegistryResponse[registry.Blocks]{Data: registry.Blocks{}})
+		},
+	}
+
+	for name, respond := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, server := newBlockRegistryServer(t, func(w http.ResponseWriter, _ *http.Request) { respond(t, w) })
+
+			out, err := runViaRoot(t, "block", "list", "-n", "nope", "--clay-registry", server.URL)
+
+			require.NoError(t, err)
+			assert.Equal(t, "[]\n", out)
+		})
+	}
+}
