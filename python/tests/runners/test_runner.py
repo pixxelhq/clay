@@ -423,6 +423,24 @@ class TestJobRunner(unittest.IsolatedAsyncioTestCase):
                         assert data == expected_output_string
             env_patcher.stop()
 
+    @mock.patch("clay.callback.http_callback.requests.Session.post")
+    def test_set_disclaimer_sends_the_disclaimer_in_a_callback(self, mock_post) -> None:
+        mock_post.return_value = mock.Mock(status_code=200)
+
+        class M(BlockWrapper):
+            def setup(self):
+                pass
+
+        with mock.patch.dict(os.environ, self.mock_env_vars):
+            runner = JobRunner("dummy", M, {"config": DUMMY_SPEC_PATH}, DUMMY_SPEC_PATH, None)
+            runner._init_block()
+            runner._block.set_disclaimer("results are approximate")
+
+        payload = mock_post.call_args.kwargs["json"]["data"]
+        assert payload["id"] == "task123"
+        assert payload["disclaimer"]["message"] == "results are approximate"
+        assert payload["disclaimer"]["timestamp"]
+
 
 class TestRunnerConfigInputJSONURI(unittest.TestCase):
     """Tests for INPUT_JSON_URI S3 offload support (RFC 0003)."""

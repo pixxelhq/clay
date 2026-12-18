@@ -216,6 +216,7 @@ class JobRunner(BaseRunner):
         self._block.get_progress = self.get_progress
         self._block.add_progress = self.add_progress
         self._block.add_asset = self.add_asset
+        self._block.set_disclaimer = self.set_disclaimer
 
     def _declared_inputs(self) -> Dict[str, Dict[str, Any]]:
         return utils.convert_list_to_dict(self._params.get_block_config().inputs or [], "name")

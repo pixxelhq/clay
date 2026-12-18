@@ -178,6 +178,7 @@ In addition to the four lifecycle methods above, `BlockWrapper` exposes a small 
 * `self.set_progress(value)` — set the current progress to an absolute value
 * `self.get_progress()` — read the current progress
 * `self.add_asset(file_path, io_name, is_input=True)` — upload an extra file for an input or output to `REMOTE_INPUT_PATH/inputs|outputs/<io_name>/`. `REMOTE_INPUT_PATH` must be an `s3://` path; with the default local path `/tmp/clay/inputs`, `add_asset` raises `ValueError`
+* `self.set_disclaimer(message)` — send a disclaimer about the results, such as a known limit of the model, in a callback. Call it from a stage, not from `setup()`
 
 See [Indicating Progress](progress.md) for usage patterns.
 
