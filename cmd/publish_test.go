@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -85,6 +86,33 @@ func TestPublish_ExistingVersionStopsBeforeBuild(t *testing.T) {
 	assert.NotErrorIs(t, err, docker.ErrDaemonUnavailable, "build should not start")
 }
 
+func TestPublish_ExistingVersionWithLeadingVStopsBeforeBuild(t *testing.T) {
+	fr, server := newFakeRegistry(t, http.StatusOK)
+	projectDir := setupPublishProject(t, server.URL)
+	clayYAML := "name: myblock\nversion: v0.0.1\nbuild:\n  python_version: \"3.10\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "clay.yaml"), []byte(clayYAML), 0644))
+
+	err := publishBlockCmd(nil, nil)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "myblock v0.0.1 is already published")
+	assert.Equal(t, []string{"GET /v1/blocks/myblock/versions/0.0.1"}, fr.requests)
+	assert.NotErrorIs(t, err, docker.ErrDaemonUnavailable, "build should not start")
+}
+
+func TestPublish_NonSemanticVersionStopsBeforeBuild(t *testing.T) {
+	fr, server := newFakeRegistry(t, http.StatusNotFound)
+	projectDir := setupPublishProject(t, server.URL)
+	clayYAML := "name: myblock\nversion: latest\nbuild:\n  python_version: \"3.10\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "clay.yaml"), []byte(clayYAML), 0644))
+
+	err := publishBlockCmd(nil, nil)
+
+	require.Error(t, err)
+	assert.Equal(t, "version \"latest\" is not a semantic version\nhint: use a version such as 0.0.1", err.Error())
+	assert.Empty(t, fr.requests)
+}
+
 func TestPublish_NewVersionGoesOnToBuild(t *testing.T) {
 	fr, server := newFakeRegistry(t, http.StatusNotFound)
 	setupPublishProject(t, server.URL)
@@ -138,6 +166,8 @@ func runPublishViaRoot(t *testing.T, args ...string) (string, error) {
 }
 
 func TestPublish_RegistryHostResolution(t *testing.T) {
+	t.Setenv("CLAY_REGISTRY_HOST", "")
+
 	t.Run("uses CLAY_REGISTRY_HOST when --clay-registry is omitted", func(t *testing.T) {
 		fr, server := newFakeRegistry(t, http.StatusOK)
 		setupPublishDir(t)
@@ -206,7 +236,7 @@ func TestPublish_RegistryHostResolution(t *testing.T) {
 		assert.Empty(t, out)
 	})
 
-	t.Run("whitespace-only CLAY_REGISTRY_HOST fails registry URL validation like block commands", func(t *testing.T) {
+	t.Run("whitespace-only CLAY_REGISTRY_HOST counts as unset", func(t *testing.T) {
 		setupPublishDir(t)
 		t.Setenv("CLAY_DOCKER_REGISTRY", "registry.example.com")
 		t.Setenv("CLAY_REGISTRY_HOST", "   ")
@@ -214,9 +244,21 @@ func TestPublish_RegistryHostResolution(t *testing.T) {
 		out, err := runPublishViaRoot(t, "publish")
 
 		require.Error(t, err)
-		assert.NotContains(t, err.Error(), "no Clay registry URL given")
-		assert.Contains(t, err.Error(), "http://")
-		assert.Contains(t, err.Error(), "https://")
+		assert.Equal(t, "no Clay registry URL given\nhint: pass --clay-registry <url> or set CLAY_REGISTRY_HOST", err.Error())
+		assert.Empty(t, out)
+	})
+
+	t.Run("adds http:// to a URL without a scheme", func(t *testing.T) {
+		fr, server := newFakeRegistry(t, http.StatusOK)
+		setupPublishDir(t)
+		t.Setenv("CLAY_DOCKER_REGISTRY", "registry.example.com")
+		t.Setenv("CLAY_REGISTRY_HOST", strings.TrimPrefix(server.URL, "http://"))
+
+		out, err := runPublishViaRoot(t, "publish")
+
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "myblock 0.0.1 is already published")
+		assert.Equal(t, []string{"GET /v1/blocks/myblock/versions/0.0.1"}, fr.requests)
 		assert.Empty(t, out)
 	})
 }

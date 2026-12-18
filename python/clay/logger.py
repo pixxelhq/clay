@@ -130,12 +130,9 @@ def add_console_handler(
 ) -> Logger:
     """
     Method to add the `default_handler` to the logger. `default_handler` logs msgs
-    to the standard `sys.stdout` which is then printed onto the console. Use this
-    handler if you wish for your logs to be printed into `sys.stdout` from where
-    the logs would be  displayed onto the console or captured by other file
-    watchers.
+    to `sys.stderr`, so that stdout carries only the outputs of a run.
     """
-    handler = logging.StreamHandler(sys.stdout)
+    handler = logging.StreamHandler(sys.stderr)
     handler.set_name(handler_name)
     handler.setFormatter(formatter)
     if level is None:

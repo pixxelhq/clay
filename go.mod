@@ -6,6 +6,7 @@ toolchain go1.22.8
 
 require (
 	github.com/MakeNowJust/heredoc v1.0.0
+	github.com/Masterminds/semver v1.5.0
 	github.com/aws/aws-sdk-go v1.45.14
 	github.com/spf13/cobra v1.7.0
 	google.golang.org/protobuf v1.35.2
