@@ -5,7 +5,7 @@ order: 10
 
 # Indicating Block Progress
 
-A block can report how far its run has progressed, as a number from `0` to `100`. The Clay runner sends each update to the callback endpoint, so the orchestrator that runs the block can show it.
+A block can report how far its run has progressed, as a number from `0` to `100`. When [`CALLBACK_ENDPOINT`](env-requirements.md#10-callback_endpoint) is set, the Clay runner sends each update to it, so the orchestrator that runs the block can show it. When it is not set, the runner sends no callbacks.
 
 ## How Progress Is Reported
 

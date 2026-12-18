@@ -409,7 +409,7 @@ gpu: true
 
 Environment variables that the Clay runtime sets when it creates the block, before `setup()` runs. A variable that is already set in the container, for example with `clay run -e`, keeps its value. Values are converted to text. These variables are not written into the Dockerfile.
 
-Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 11 of [Environment Variables](env-requirements.md)), and downloads the `--input-file` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
+Clay reads its own settings, such as `CALLBACK_ENDPOINT`, `INPUT_JSON` and the storage paths (sections 1 to 12 of [Environment Variables](env-requirements.md)), and downloads the `--input-file` file before it applies `env`. So `env` cannot change them, and does not apply to that download.
 
 ```yaml
 env:

@@ -91,7 +91,7 @@ Runtime library providing:
 * **Type System**: Raster, Vector, Number, String, Date, Tabular
 * **Runners**: Clay's execution engine that handles block lifecycle, input/output processing, and  communication with the orchestrator.
 * **Storage**: Abstraction over AWS S3 and the local filesystem. Set `AWS_ENDPOINT_URL` to use MinIO or another S3-compatible store
-* **Logging**: [Structured JSON logging](logging.md)
+* **Logging**: [Text or JSON logging](logging.md)
 * **Progress Tracking**: [Built-in progress reporting](progress.md)
 
 ### 3. Block Specification

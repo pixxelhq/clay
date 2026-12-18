@@ -212,7 +212,7 @@ class CallbackInterface(ABC):
 
 
 class NoCallback(CallbackInterface):
-    """Sends nothing. Used when CALLBACK_ENDPOINT is set to an empty value, as `clay run --local` does."""
+    """Sends nothing. Used when CALLBACK_ENDPOINT is unset or empty."""
 
     def send(self, *args: Any, **kwargs: Any) -> bool:
         return True

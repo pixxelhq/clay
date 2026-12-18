@@ -5,11 +5,11 @@ order: 12
 
 # Logging
 
-Clay provides structured JSON logging through the `BlockWrapper`'s `self.logger` attribute. Use it to print useful information at various stages of the block pipeline.
+Clay provides logging through the `BlockWrapper`'s `self.logger` attribute. Use it to print useful information at various stages of the block pipeline.
 
 ## Why Use Clay's Logger?
 
-Use `self.logger` instead of `print`. Each log line is a JSON object with the level, the time, the logger name and the code location, which helps with debugging and monitoring.
+Use `self.logger` instead of `print`. Each log line has the level, the time, the logger name and the code location, which helps with debugging and monitoring.
 
 ### Without Clay Logger
 
@@ -42,7 +42,19 @@ Output:
 !!! note
     The JSON output is shown formatted here for readability. The actual output is on a single line.
 
+## Log Formats
+
+In a terminal, the logger writes text lines. Otherwise, for example when standard error goes to a file, a pipe or an orchestrator, it writes JSON lines:
+
+```text
+07:48:22 INFO DemoClay: preprocessing complete
+```
+
+`clay run` and `clay run --local` ask the block for text when their own standard error is a terminal, because the block's standard error is a pipe. Set `CLAY_LOG_FORMAT` to `text` or `json` to choose the format, for example `CLAY_LOG_FORMAT=json clay run`, `clay run -e CLAY_LOG_FORMAT=json` or `CLAY_LOG_FORMAT=json python entry.py`. Any other value is ignored. The text format has no `loc` field. If you log with `exc_info`, the traceback follows the line in both formats.
+
 ## Log Fields
+
+The fields below are those of the JSON format.
 
 Clay's logger automatically includes:
 
@@ -58,7 +70,7 @@ The fields always come in this order. If you log with `exc_info`, the JSON objec
 
 ## Where Logs Go
 
-The logger writes to standard error, so that standard output carries only the outputs of a run. While `clay.Run` runs the block, anything the block prints also goes to standard error. In a generated project, `entry.py` calls `clay.Run`, which creates the runner's logger with level `DEBUG`. `entry.py` passes the block class name as `name`, so the block reuses the runner's logger: `DEBUG` messages from your block are shown, and so are the runner's `DEBUG` lines, such as each callback payload.
+The logger writes to standard error, so that standard output carries only the outputs of a run. While `clay.Run` runs the block, anything the block prints also goes to standard error. In a generated project, `entry.py` calls `clay.Run`, which creates the runner's logger with level `DEBUG`. `entry.py` passes the block class name as `name`, so the block reuses the runner's logger: `DEBUG` messages from your block are shown, and so are the runner's `DEBUG` lines, such as each callback payload when `CALLBACK_ENDPOINT` is set.
 
 When the block is created, the log shows this `WARNING` line. It is expected, and comes from the block reusing the runner's logger:
 
@@ -113,7 +125,7 @@ Every value returned from `postprocess` must be a datatype, such as `datatypes.R
 
 ## Creating Custom Loggers
 
-You can create additional loggers using `ClayLogger`. It writes JSON lines to standard error, like `self.logger`. If a logger with the same name already exists, `ClayLogger` returns it unchanged, ignores `level`, and logs `Using existing logger without re-initialising.`
+You can create additional loggers using `ClayLogger`. It writes to standard error in the same format as `self.logger`. If a logger with the same name already exists, `ClayLogger` returns it unchanged, ignores `level`, and logs `Using existing logger without re-initialising.`
 
 ```python
 import logging

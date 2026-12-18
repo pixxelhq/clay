@@ -282,7 +282,7 @@ export REMOTE_INPUT_PATH="s3://my-bucket/block-inputs/run-123/"
 ## 10. `CALLBACK_ENDPOINT`
 
 - **Purpose**: The URL that the block sends its status and progress updates to.
-- **Default Value**: `http://localhost:3000/callback`
+- **Default Value**: unset, so the block sends no callbacks. An empty value also turns them off.
 - **Usage**: Clay sends each status update as a `POST` with the body `{"data": …}`. It retries up to
   3 times when it cannot connect. A callback that gets an HTTP error status is not retried. Only
   `200`, `202` and `204` count as success. If a callback fails, Clay logs the error and the
@@ -290,8 +290,7 @@ export REMOTE_INPUT_PATH="s3://my-bucket/block-inputs/run-123/"
 - **Errors without a callback**: An error in `setup()`, in reading the input JSON or in fetching
   the input files stops the block before the start callback, and Clay sends no failure callback.
   The container exits with an error and the traceback is in its log.
-- **Note**: When running locally, this variable can be omitted. Callbacks to the default URL then
-  fail and are only logged.
+- **Note**: When running locally, this variable can be omitted.
 
 ***
 
@@ -304,7 +303,19 @@ export REMOTE_INPUT_PATH="s3://my-bucket/block-inputs/run-123/"
 
 ***
 
-## 12. `AWS_ENDPOINT_URL`
+## 12. `CLAY_LOG_FORMAT`
+
+- **Purpose**: The format of the block's logs: `text` or `json`.
+- **Default Value**: unset, so the block writes text when its standard error is a terminal and
+  JSON lines otherwise. Any other value than `text` or `json` is ignored.
+- **Note**: `clay run` and `clay run --local` pass `CLAY_LOG_FORMAT` from your shell to the block,
+  or set `text` when their own standard error is a terminal; `-e CLAY_LOG_FORMAT=json` overrides
+  both. Set it with `-e`, not in the `env` section of `clay.yaml`: Clay creates its logger before
+  it applies `env`. See [Logging](logging.md#log-formats).
+
+***
+
+## 13. `AWS_ENDPOINT_URL`
 
 - **Purpose**: Points the block's `s3://` reads and writes at an S3-compatible store other than AWS, such as MinIO.
 - **Example**: `clay run my-block:v1.0.0 -e AWS_ENDPOINT_URL=http://host.docker.internal:9000 -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... --input-file tests/sample_block_inputs.json`

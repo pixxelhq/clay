@@ -43,7 +43,7 @@ func runLocal(projectDir string, cfg *config.Config, positional []string) error 
 			return err
 		}
 	}
-	env := localRunEnv(runDir, absOutputDir, envVars)
+	env := append(logFormatEnv(isTerminal(os.Stderr)), localRunEnv(runDir, absOutputDir, envVars)...)
 	cmd, err := localCommand(projectDir, cfg, append(positional, blockInputs.args...), env)
 	if err != nil {
 		return err

@@ -15,7 +15,7 @@ Clay gives every block the same baseline structure, tooling and runtime. This he
 
 3. **Typed inputs and outputs.** Inputs and outputs are declared in `clay.yaml` and use the types from the `datatypes` package (`Raster`, `Vector`, `Tabular`, `Date`, `String`, `Number`). After `setup` and the input download, and before `preprocess` runs, string, number and date inputs are checked against the `validation` rules in the spec. `validation` rules on raster, vector and tabular inputs are not checked.
 
-4. **A runtime that handles the plumbing.** The runner downloads input files, uploads output files, sends status and progress callbacks, and writes structured JSON logs. Your block code stays separate from these details. If `setup` or the input download fails, the runner sends no callback; the process exits with the exception.
+4. **A runtime that handles the plumbing.** The runner downloads input files, uploads output files, sends status and progress callbacks, and writes logs as text in a terminal and as JSON lines otherwise. Your block code stays separate from these details. If `setup` or the input download fails, the runner sends no callback; the process exits with the exception.
 
 5. **A registry.** `clay publish` registers each block version in the Clay registry, so blocks can be found and versioned in one place.
 
