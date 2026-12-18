@@ -78,6 +78,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   set, the default is still `http://localhost:3000/callback`.
 
 ### Bug Fixes
+- `self.set_disclaimer(message)` in a block stage sends the disclaimer in a
+  callback. Before, the runner did not connect it, so the call did nothing.
 - `clay block describe` with a block that is not in the registry exits with
   `error: block "nope" not found` instead of printing `[]`, and a missing
   version gives `error: version 9.9.9 of block "myblock" not found`.
