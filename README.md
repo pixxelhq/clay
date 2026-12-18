@@ -26,7 +26,8 @@ code.
   under an orchestrator.
 - **Storage** — blocks read and write `s3://` paths on AWS S3, or on MinIO and
   other S3-compatible stores when `AWS_ENDPOINT_URL` is set; local filesystem
-  for development. `clay block assets` supports AWS S3 URLs only.
+  for development. `clay block assets` takes the same `s3://` URLs and
+  `AWS_ENDPOINT_URL`.
 - **Optional block registry** — an HTTP service for tracking block versions
   and metadata, which you run yourself (see [Registry service](https://pixxelhq.github.io/clay/registry/)).
 - **Typed I/O** — first-class support for raster, vector, and scalar data
