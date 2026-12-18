@@ -6,6 +6,10 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 
 ## Unreleased
 ### New Features
+- `docker compose -f registry/compose.yaml up` starts a local Clay registry
+  with PostgreSQL and a Docker registry, so `clay publish
+  --docker-registry localhost:5001 --clay-registry http://localhost:8080`
+  works with only Docker installed.
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
   `<name>:<version>` from `clay.yaml` as `<host>/<name>:<version>` and pushes
   it, as `clay publish` does. `clay push <image>` with a full image name no

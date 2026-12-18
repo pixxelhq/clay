@@ -75,7 +75,7 @@ jobs:
 
   first-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       # The runner fails on Python 3.14 until #31 merges. Then remove this pin.
       UV_PYTHON: "3.12"
@@ -99,6 +99,16 @@ jobs:
             | grep -F '\"name\": \"output1\"' \
             | grep -qF '\"value\": \"25\"' \
             || { echo "::error::clay run did not complete with output1 = 25"; exit 1; }
+      - name: Start the local registry
+        run: docker compose -f registry/compose.yaml up --detach --build --wait
+      - name: Publish the Quickstart block to the local registry
+        working-directory: ${{ runner.temp }}/quickstart/my-block
+        run: |
+          clay publish --docker-registry localhost:5001 --clay-registry http://localhost:8080
+          clay block describe my-block --clay-registry http://localhost:8080
+      - name: Show the registry logs
+        if: failure()
+        run: docker compose -f registry/compose.yaml logs
 
   ci-python-test:
     runs-on: ubuntu-22.04

@@ -319,8 +319,8 @@ one.
 >
 > Clay ships with a registry implementation that you can run on your own
 > infrastructure or locally during development. See [Clay Registry](registry.md)
-> for setup instructions, including running the service locally with
-> `make build && make run` from the `registry/` directory. You can also point
+> for setup instructions, including a local registry with
+> `docker compose -f registry/compose.yaml up`. You can also point
 > the CLI at any compatible registry instance.
 
 * **Update Version**

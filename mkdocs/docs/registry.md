@@ -26,6 +26,33 @@ The registry is a Go HTTP service backed by PostgreSQL. Source lives under
 
 ## Running a registry locally
 
+The quickest way is Docker Compose, from the root of the repository:
+
+```bash
+docker compose -f registry/compose.yaml up
+```
+
+Run it from the root of the repository. It needs only Docker. It starts:
+
+- PostgreSQL, with its data in a Docker volume;
+- the Clay registry, built from `registry/Dockerfile`, on `http://localhost:8080`;
+  it runs the migrations when it starts;
+- a Docker registry on `localhost:5001`, for the images that `clay publish`
+  pushes.
+
+The database password and the ports are for local use only; the ports listen
+on `127.0.0.1` only. Then publish a block from its project folder:
+
+```bash
+clay publish --docker-registry localhost:5001 --clay-registry http://localhost:8080
+clay block list --clay-registry http://localhost:8080
+```
+
+`docker compose -f registry/compose.yaml down` stops it and keeps the data;
+add `-v` to delete the data too.
+
+### From source
+
 You need a running PostgreSQL server with an empty database. The default
 name is `clay_registry_dev` (see `sample.env`). The database user must be able
 to run `CREATE EXTENSION "uuid-ossp"`, because the first migration does that.
