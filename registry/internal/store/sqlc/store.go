@@ -9,6 +9,7 @@ import (
 
 type Store interface {
 	ExecWithTx(ctx context.Context, fn func(q Querier) (any, error)) (any, error)
+	Ping(ctx context.Context) error
 	Querier
 }
 
@@ -40,4 +41,8 @@ func (s *SQLStore) ExecWithTx(ctx context.Context, fn func(q Querier) (any, erro
 	}
 
 	return data, tx.Commit()
+}
+
+func (s *SQLStore) Ping(ctx context.Context) error {
+	return s.db.PingContext(ctx)
 }

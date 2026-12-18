@@ -1,14 +1,20 @@
 package http
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"testing"
 
 	"github.com/pixxelhq/clay/registry/config"
+	mock_store "github.com/pixxelhq/clay/registry/internal/store/mock"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 )
 
 const (
@@ -75,4 +81,46 @@ func TestDBConnErrorDropsUnknownErrors(t *testing.T) {
 	err := svr.dbConnError(parseErr)
 	assertNoCredentials(t, err)
 	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": unknown error`)
+}
+
+func newHealthServer(t *testing.T, pingErr error) *Server {
+	t.Helper()
+	store := mock_store.NewMockStore(gomock.NewController(t))
+	store.EXPECT().Ping(gomock.Any()).Return(pingErr).AnyTimes()
+	svr := NewServer()
+	svr.Store = store
+	require.NoError(t, svr.MapHealthRoutes())
+	return svr
+}
+
+func get(svr *Server, path string) *httptest.ResponseRecorder {
+	recorder := httptest.NewRecorder()
+	svr.Router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	return recorder
+}
+
+func TestPingDoesNotCheckTheDatabase(t *testing.T) {
+	recorder := get(newHealthServer(t, errors.New("connection refused")), "/ping")
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.JSONEq(t, `{"status":"ok"}`, recorder.Body.String())
+}
+
+func TestHealthzIsOKWhenTheDatabaseAnswers(t *testing.T) {
+	recorder := get(newHealthServer(t, nil), "/healthz")
+	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.JSONEq(t, `{"status":"ok"}`, recorder.Body.String())
+}
+
+func TestHealthzIsUnavailableWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	recorder := get(newHealthServer(t, errors.New("connection refused")), "/healthz")
+	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
+	assert.JSONEq(t, `{"status":"unavailable"}`, recorder.Body.String())
+}
+
+func TestServerRunsInReleaseModeByDefault(t *testing.T) {
+	t.Setenv(gin.EnvGinMode, "")
+	prev := gin.Mode()
+	t.Cleanup(func() { gin.SetMode(prev) })
+	NewServer()
+	assert.Equal(t, gin.ReleaseMode, gin.Mode())
 }
