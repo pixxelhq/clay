@@ -90,6 +90,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `clay publish` with `version: v0.0.1` built and pushed the image before the
   registry rejected it. A `version` that is not a semantic version now stops
   `clay publish` before the build.
+- The Clay registry connects when the database user name or password contains
+  a character with a special meaning in URLs, such as `#`, `/`, `?`, `%` or a
+  space. Before, it failed to start with `unknown error`.
 - A local Clay registry URL without a scheme, such as `localhost:8089` or
   `127.0.0.1:8089` in `--clay-registry` or `CLAY_REGISTRY_HOST`, gets
   `http://` instead of failing. Any other URL still needs `http://` or
