@@ -7,6 +7,8 @@ import (
 	llog "log"
 	"net"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -68,7 +70,14 @@ func (svr *Server) InitLogger() error {
 }
 
 func (svr *Server) dsn() string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", svr.Cfg.DBUserName, svr.Cfg.DBPassword, svr.Cfg.DBHost, svr.Cfg.DBPort, svr.Cfg.DBName)
+	u := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(svr.Cfg.DBUserName, svr.Cfg.DBPassword),
+		Host:     net.JoinHostPort(svr.Cfg.DBHost, strconv.Itoa(svr.Cfg.DBPort)),
+		Path:     "/" + svr.Cfg.DBName,
+		RawQuery: "sslmode=disable",
+	}
+	return u.String()
 }
 
 func (svr *Server) dbConnError(err error) error {

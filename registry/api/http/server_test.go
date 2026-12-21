@@ -76,3 +76,40 @@ func TestDBConnErrorDropsUnknownErrors(t *testing.T) {
 	assertNoCredentials(t, err)
 	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": unknown error`)
 }
+
+var passwordsWithURLSpecialChars = []string{"pw#frag", "pw/path", "pw?query", "pw@at", "pw:colon", "pw%25pct", "pw space"}
+
+func TestDSNEscapesCredentials(t *testing.T) {
+	for _, password := range passwordsWithURLSpecialChars {
+		t.Run(password, func(t *testing.T) {
+			svr := newUnreachableDBServer(t)
+			svr.Cfg.DBUserName = "user@" + password
+			svr.Cfg.DBPassword = password
+
+			parsed, err := url.Parse(svr.dsn())
+			require.NoError(t, err)
+			gotPassword, _ := parsed.User.Password()
+			assert.Equal(t, svr.Cfg.DBUserName, parsed.User.Username())
+			assert.Equal(t, password, gotPassword)
+			assert.Equal(t, testDBHost, parsed.Hostname())
+			assert.Equal(t, "1", parsed.Port())
+			assert.Equal(t, "/"+testDBName, parsed.Path)
+			assert.Equal(t, "sslmode=disable", parsed.RawQuery)
+		})
+	}
+}
+
+func TestConnectWithURLSpecialCharsInPasswordReachesTheHost(t *testing.T) {
+	for _, password := range passwordsWithURLSpecialChars {
+		t.Run(password, func(t *testing.T) {
+			svr := newUnreachableDBServer(t)
+			svr.Cfg.DBPassword = password
+
+			for _, err := range []error{svr.ConfigureStore(), svr.RunMigration()} {
+				assertNoCredentials(t, err)
+				assert.NotContains(t, err.Error(), password)
+				assert.EqualError(t, err, wantConnErr)
+			}
+		})
+	}
+}
