@@ -78,6 +78,8 @@ type Block struct {
 	Type          string         `json:"type"`
 	Version       string         `json:"version"`
 	DockerImage   string         `json:"docker_image"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 	CatalogURL    string         `json:"catalog_url,omitempty"`
 	Specification *Specification `json:"specification,omitempty"`
 }
