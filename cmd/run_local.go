@@ -132,7 +132,7 @@ func missingModuleHint(stderr string, cfg *config.Config) string {
 	install := "pip install -r requirements.txt"
 	switch {
 	case module == "clay" || module == "datatypes":
-		// conda.yaml does not list pixxel-clay: the image installs it separately.
+		// conda.yaml may not list pixxel-clay: the image can install it separately.
 		install = "pip install pixxel-clay"
 	case cfg.Bulid != nil && cfg.Bulid.Conda:
 		install = "conda env update --file " + cfg.Bulid.DependencyFile

@@ -251,7 +251,7 @@ func generateDockerfile(projectDir, outputDir string, cfg *config.Config) (strin
 	if err != nil {
 		return "", err
 	}
-	return docker.CreateDockerFile(srcCodeDir, outputDir, cfg)
+	return docker.CreateDockerFile(projectDir, srcCodeDir, outputDir, cfg)
 }
 
 func printDockerfileCmd() *cobra.Command {
@@ -287,7 +287,7 @@ func printDockerfile(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	return docker.RenderDockerfile(cmd.OutOrStdout(), srcCodeDir, cfg)
+	return docker.RenderDockerfile(cmd.OutOrStdout(), cwd, srcCodeDir, cfg)
 }
 
 func runCmd() *cobra.Command {

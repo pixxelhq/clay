@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/pixxelhq/clay/pkg/config"
+	"sigs.k8s.io/yaml"
 )
 
 var (
@@ -65,6 +67,45 @@ var gdalImages = map[string]string{
 	"3.12": "ghcr.io/osgeo/gdal:ubuntu-small-3.12.4", // Ubuntu 24.04
 }
 
+// exactClayVersion matches a requirement such as pixxel-clay==1.5.0, also
+// with a comment, or with the \ or --hash that a lockfile adds.
+var exactClayVersion = regexp.MustCompile(`(?im)^\s*pixxel[-_.]clay\s*==\s*[0-9][0-9a-z.+!]*(\s+(#|\\|--hash=).*)?\s*$`)
+
+// pinsClayVersion reports whether the requirements file, or the pip list of
+// the conda file, sets one exact pixxel-clay version. A range or a marker does
+// not count: it may allow a newer version, or install no pixxel-clay at all. A
+// file that cannot be read sets no version; docker build reports it.
+func pinsClayVersion(dependencyPath string, conda bool) bool {
+	content, err := os.ReadFile(dependencyPath)
+	if err != nil {
+		return false
+	}
+	if conda {
+		content = condaPipRequirements(content)
+	}
+	return exactClayVersion.Match(content)
+}
+
+// condaPipRequirements returns the pip list of a conda file, one requirement
+// on each line, or nil when there is none.
+func condaPipRequirements(condaFile []byte) []byte {
+	var env struct {
+		Dependencies []any `json:"dependencies"`
+	}
+	if err := yaml.Unmarshal(condaFile, &env); err != nil {
+		return nil
+	}
+	var requirements []byte
+	for _, dependency := range env.Dependencies {
+		section, _ := dependency.(map[string]any)
+		pip, _ := section["pip"].([]any)
+		for _, requirement := range pip {
+			requirements = fmt.Appendln(requirements, requirement)
+		}
+	}
+	return requirements
+}
+
 func pythonVersion(v string) (string, error) {
 	if v == "" {
 		return defaultPythonVersion, nil
@@ -78,7 +119,7 @@ func pythonVersion(v string) (string, error) {
 
 // CreateDockerFile writes the Dockerfile generated from cfg to
 // outputDir/Dockerfile and returns its path.
-func CreateDockerFile(projectDir, outputDir string, cfg *config.Config) (path string, err error) {
+func CreateDockerFile(projectDir, srcCodeDir, outputDir string, cfg *config.Config) (path string, err error) {
 	path = filepath.Join(outputDir, "Dockerfile")
 	f, err := os.Create(path)
 	if err != nil {
@@ -90,15 +131,16 @@ func CreateDockerFile(projectDir, outputDir string, cfg *config.Config) (path st
 		}
 	}()
 
-	if err := RenderDockerfile(f, projectDir, cfg); err != nil {
+	if err := RenderDockerfile(f, projectDir, srcCodeDir, cfg); err != nil {
 		return "", err
 	}
 	return path, nil
 }
 
 // RenderDockerfile writes the Dockerfile generated from cfg to w. Values from
-// clay.yaml are written as is, without escaping.
-func RenderDockerfile(w io.Writer, projectDir string, cfg *config.Config) error {
+// clay.yaml are written as is, without escaping. srcCodeDir is the block
+// package, relative to projectDir.
+func RenderDockerfile(w io.Writer, projectDir, srcCodeDir string, cfg *config.Config) error {
 	if cfg.Bulid == nil {
 		return errors.New("clay.yaml has no `build` section")
 	}
@@ -113,7 +155,7 @@ func RenderDockerfile(w io.Writer, projectDir string, cfg *config.Config) error 
 		PythonVersion:  pyVersion,
 		UvVersion:      uvVersion,
 		ClayVersion:    ClayVersion,
-		SrcCodeDir:     projectDir,
+		SrcCodeDir:     srcCodeDir,
 		DependencyFile: cfg.Bulid.DependencyFile,
 		AptGetPkgs:     cfg.Bulid.AptGetPkgs,
 		UseGdal:        cfg.Bulid.Gdal,
@@ -136,6 +178,9 @@ func RenderDockerfile(w io.Writer, projectDir string, cfg *config.Config) error 
 	dockerTemplate := pipTemplate
 	if cfg.Bulid.Conda {
 		dockerTemplate = condaTemplate
+	}
+	if pinsClayVersion(filepath.Join(projectDir, dc.DependencyFile), cfg.Bulid.Conda) {
+		dc.ClayVersion = ""
 	}
 
 	funcMap := template.FuncMap{
@@ -365,7 +410,7 @@ func buildDockerRunArgs(image, container string, opts RunOptions, cfg *config.Co
 // saveOutputs writes outputs.json and copies the block's output folders. A
 // block without output files has no folder, so there is nothing to copy.
 func saveOutputs(container string, containerDirs []string, dir string, stdout []byte) error {
-	if err := WriteOutputsJSON(dir, stdout, "the image may have an earlier clay runtime; rebuild it with 'clay build'"); err != nil {
+	if err := WriteOutputsJSON(dir, stdout, "the image may have an earlier clay runtime; update any pixxel-clay version in the requirements file, then rebuild it with 'clay build'"); err != nil {
 		return err
 	}
 	for _, containerDir := range containerDirs {
