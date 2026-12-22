@@ -6,6 +6,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 
 ## Unreleased
 ### New Features
+- `clay block list` and `clay block describe` print a table in a terminal.
+  Piped output is still JSON, now with `created_at` and `updated_at`.
+  `-o table`, `-o json` or `-o yaml` sets the format.
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
   `<name>:<version>` from `clay.yaml` as `<host>/<name>:<version>` and pushes
   it, as `clay publish` does. `clay push <image>` with a full image name no
@@ -81,7 +84,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay block describe` with a block that is not in the registry exits with
   `error: block "nope" not found` instead of printing `[]`, and a missing
   version gives `error: version 9.9.9 of block "myblock" not found`.
-  `clay block list -n` with an unknown name still prints `[]`. The registry
+  `clay block list -n` with an unknown name still prints `[]` as JSON. The registry
   now returns 404 for an unknown block, as it already did for an unknown
   version; that part takes effect when you redeploy the registry.
 - `clay block describe -v`, `clay block list -v` and the `clay publish` check

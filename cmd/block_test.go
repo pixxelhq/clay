@@ -56,8 +56,8 @@ func saveBlockFlags(t *testing.T) {
 	t.Helper()
 	origHost, origName, origVersion, origDescribeVersion := clayRegistryHost, name, version, describeCmdVersion
 	t.Cleanup(func() {
-		resetNamedFlags(t, []string{"block", "list"}, "clay-registry", "name", "version")
-		resetNamedFlags(t, []string{"block", "describe"}, "clay-registry", "version")
+		resetNamedFlags(t, []string{"block", "list"}, "clay-registry", "name", "version", "output")
+		resetNamedFlags(t, []string{"block", "describe"}, "clay-registry", "version", "output")
 		RootCmd.SetArgs(nil)
 		clayRegistryHost = origHost
 		name = origName

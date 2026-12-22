@@ -76,6 +76,9 @@ other URL needs `http://` or `https://`.
 | `clay block list` | Without flags, list the latest version of each block. `-n, --name` lists all versions of a block; `-v, --version` with `--name` shows one version. |
 | `clay block describe <name>` | List all versions of a block, or show one with `-v, --version`. |
 
+`clay block list` and `clay block describe` print a table in a terminal and JSON
+when piped; `-o table`, `-o json` or `-o yaml` sets the format.
+
 See the [CLI Reference](cli-reference.md) for the complete flag list.
 
 ## Publishing a block

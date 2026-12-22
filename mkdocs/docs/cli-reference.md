@@ -286,13 +286,41 @@ clay block list [flags]
 |------|-------------|---------|
 | `-n, --name` | List all versions of this block | — |
 | `-v, --version` | With `--name`, show only this version | — |
+| `-o, --output` | Output format: `table`, `json` or `yaml` | `table` in a terminal, `json` otherwise |
 | `--clay-registry` | Clay block registry URL. Required unless `CLAY_REGISTRY_HOST` is set | — |
 
 Without flags, `clay block list` shows the latest version of each block: the highest semantic version. `-v` is ignored without `-n`. `-v 0.1.0`, `-v v0.1.0` and `-v 0.1` all find the version the registry stores as `0.1.0` (see [Publish](#publish)); `-v latest` shows the highest version.
 
 Both `clay block list` and `clay block describe` read `--clay-registry`, falling back to `CLAY_REGISTRY_HOST` when the flag is omitted (the flag wins when both are set). A `localhost`, `127.0.0.1` or `[::1]` URL without a scheme, such as `localhost:8089`, gets `http://`; any other URL needs `http://` or `https://`.
 
-`clay block list -n` with a name that is not in the registry prints `[]`. With `-v` as well, it looks up that one version, and a missing version is an error, as in `clay block describe`.
+`clay block list -n` with a name that is not in the registry prints `[]`, or `No blocks found` on stderr with table output. With `-v` as well, it looks up that one version, and a missing version is an error, as in `clay block describe`.
+
+#### Output formats
+
+In a terminal, `clay block list` and `clay block describe` print a table:
+
+```console
+$ clay block list
+NAME        LATEST   UPDATED
+sentiment   0.1.0    2026-11-20
+```
+
+When stdout is piped or redirected, they print JSON. `-o` sets the format in both cases, so use `-o json` in scripts:
+
+```shell
+clay block list -o json | jq -r '.[].name'
+```
+
+`-o json` and `-o yaml` have the same fields. The output is a list of blocks, or one block when `-v` selects a version:
+
+| Field | Description |
+|-------|-------------|
+| `id` | ID of the block, the same for all its versions |
+| `name`, `kind`, `type`, `version` | As published from `clay.yaml` |
+| `docker_image` | Image of this version |
+| `created_at`, `updated_at` | Times of this version, in RFC 3339 format |
+| `catalog_url` | Left out when the version has none, and by `clay block list` without `--name` |
+| `specification` | Inputs, outputs, parameters and the other `clay.yaml` settings. Left out by `clay block list` without `--name` |
 
 ### Describe Block
 
@@ -309,9 +337,10 @@ clay block describe <name> [flags]
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-v, --version` | Specific version to describe | — |
+| `-o, --output` | Output format: `table`, `json` or `yaml` | `table` in a terminal, `json` otherwise |
 | `--clay-registry` | Clay block registry URL. Required unless `CLAY_REGISTRY_HOST` is set | — |
 
-As with `clay block list`, `-v 0.0.1` and `-v v0.0.1` find the same version. `-v latest` describes the highest version.
+As with `clay block list`, `-v 0.0.1` and `-v v0.0.1` find the same version. `-v latest` describes the highest version. With `-v`, the table output is the details of the version followed by its specification.
 
 A block or version that is not in the registry is an error, and the command exits with code 1:
 

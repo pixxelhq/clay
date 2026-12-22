@@ -355,27 +355,15 @@ one.
     clay block list --clay-registry https://clay.example.com
     ```
 
-    Sample output (the CLI prints a JSON array of blocks):
-    ```json
-    [
-      {
-        "id": "uuid-here",
-        "name": "my-block",
-        "kind": "block",
-        "type": "processing",
-        "version": "v1.0.0",
-        "docker_image": "registry-url/my-block:v1.0.0"
-      },
-      {
-        "id": "another-uuid",
-        "name": "another-block",
-        "kind": "block",
-        "type": "processing",
-        "version": "v0.2.0",
-        "docker_image": "registry-url/another-block:v0.2.0"
-      }
-    ]
+    Sample output:
+    ```console
+    NAME            LATEST   UPDATED
+    another-block   0.2.0    2026-11-20
+    my-block        1.0.0    2026-11-18
     ```
+
+    For scripts, `-o json` or `-o yaml` prints all the fields. See
+    [Output formats](cli-reference.md#output-formats).
 
 * **Describe Block Version**
 
@@ -383,21 +371,27 @@ one.
     clay block describe my-block --version v1.0.0 --clay-registry https://clay.example.com
     ```
 
-    Sample output (`specification` is shortened):
-    ```json
-    {
-      "id": "uuid-here",
-      "name": "my-block",
-      "kind": "block",
-      "type": "processing",
-      "version": "v1.0.0",
-      "docker_image": "registry-url/my-block:v1.0.0",
-      "specification": {
-        "parameters": [{"name": "weight", "type": "int", "default": 5}],
-        "inputs": [{"name": "input1", "format": "string", "type": "str"}],
-        "outputs": [{"name": "output1", "format": "number", "type": "int"}]
-      }
-    }
+    Sample output (`Specification` is shortened):
+    ```console
+    Name:      my-block
+    Version:   1.0.0
+    Type:      processing
+    Updated:   2026-11-18
+    Image:     registry-url/my-block:v1.0.0
+
+    Specification:
+      inputs:
+      - format: string
+        name: input1
+        type: str
+      outputs:
+      - format: number
+        name: output1
+        type: int
+      parameters:
+      - default: 5
+        name: weight
+        type: int
     ```
 
 ### Deployment to Your Platform
