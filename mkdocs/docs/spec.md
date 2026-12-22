@@ -381,6 +381,47 @@ The block runs as a non-root user: UID `10001`, or `mambauser` if `conda` is `tr
 !!! tip
     Clay installs no CUDA. PyTorch wheels include CUDA; with `conda: true`, install CUDA from conda (for example `pytorch-cuda`). [`gpu: true`](#gpu) only makes `clay run` give the container the GPUs.
 
+#### Clay runtime version and lockfiles
+
+The image gets the `pixxel-clay` version of the `clay` CLI that builds it. To choose the version in the project, set it in the `requirements` file with `==`:
+
+```text
+pixxel-clay==1.5.0
+```
+
+With `conda: true`, set it in the `pip` list of the conda file:
+
+```yaml
+dependencies:
+  - pip
+  - pip:
+    - pixxel-clay==1.5.0
+```
+
+Only one exact version in that file counts. With a range (`>=1.4`), a wildcard (`==1.*`) or a marker (`; python_version < "3.12"`), Clay still adds the version of the CLI, and `docker build` fails if the two do not match. With `conda: true` it does not fail: the version of the CLI replaces the one from the conda file.
+
+The runtime version also decides what the image supports. With `pixxel-clay` 1.5.0 or earlier, `clay run` takes only input JSON in `--input`, or a URI such as `s3://bucket/in.json` in `--input-uri`; `--input name=value`, `--input-file` and `--output-dir` fail.
+
+Without conda, to install the same Python packages on every build, point `requirements` to a lockfile that lists every package with its version. Make it for Linux and for the `python-version` in `clay.yaml`, because a lockfile made for macOS or Windows can miss packages:
+
+```shell
+uv pip compile requirements.txt --python-platform linux --python-version 3.10 -o requirements.lock
+```
+
+```yaml
+build:
+  python-version: "3.10"
+  requirements: requirements.lock
+```
+
+Clay does not read `uv.lock`. Export it to a requirements file instead:
+
+```shell
+uv export --frozen --no-dev --no-emit-project -o requirements.lock
+```
+
+A lockfile that has `pixxel-clay` sets its version in the image. Packages from `apt-get` are not locked.
+
 ---
 
 ### gpu

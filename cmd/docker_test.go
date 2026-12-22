@@ -132,6 +132,16 @@ func TestPrintDockerfile_MatchesBuild(t *testing.T) {
 	}
 }
 
+func TestGenerateDockerfile_UsesTheRuntimeVersionOfTheProject(t *testing.T) {
+	projectDir := newBlockProject(t, "3.10")
+	if err := os.WriteFile(filepath.Join(projectDir, "requirements.txt"), []byte("pixxel-clay==1.4.0\n"), 0644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if got := readGeneratedDockerfile(t, projectDir); strings.Contains(got, "pixxel-clay==") {
+		t.Errorf("the Dockerfile adds a pixxel-clay version to the one in requirements.txt:\n%s", got)
+	}
+}
+
 func TestExistingDockerfile(t *testing.T) {
 	projectDir := t.TempDir()
 	if got := existingDockerfile(projectDir); got != "" {

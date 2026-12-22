@@ -32,7 +32,7 @@ func TestCreateDockerFileForPip(t *testing.T) {
 		Bulid: build,
 	}
 
-	dockerfilePath, err := CreateDockerFile("src", outputDir, cfg)
+	dockerfilePath, err := CreateDockerFile(t.TempDir(), "src", outputDir, cfg)
 	require.NoError(t, err)
 
 	_, err = os.Stat(dockerfilePath)
@@ -74,6 +74,9 @@ func TestCreateDockerFileForPip(t *testing.T) {
 
 func TestCreateDockerFileForConda(t *testing.T) {
 	// Setup
+	previous := ClayVersion
+	t.Cleanup(func() { ClayVersion = previous })
+	ClayVersion = "1.5.0"
 	outputDir := t.TempDir()
 	build := &config.Build{
 		PythonVersion:  "3.11",
@@ -86,7 +89,7 @@ func TestCreateDockerFileForConda(t *testing.T) {
 		Bulid: build,
 	}
 
-	dockerfilePath, err := CreateDockerFile("src", outputDir, cfg)
+	dockerfilePath, err := CreateDockerFile(t.TempDir(), "src", outputDir, cfg)
 	require.NoError(t, err)
 
 	_, err = os.Stat(dockerfilePath)
@@ -198,16 +201,101 @@ func TestRenderDockerfile_WritesValuesAsIs(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	require.NoError(t, RenderDockerfile(&buf, "src", cfg))
+	require.NoError(t, RenderDockerfile(&buf, t.TempDir(), "src", cfg))
 
 	assert.Contains(t, buf.String(), `install -y --no-install-recommends g++ a&b <x> "quoted" 'single'`)
 }
 
 func TestRenderDockerfile_NoBuildSection(t *testing.T) {
 	var buf bytes.Buffer
-	err := RenderDockerfile(&buf, "src", &config.Config{})
+	err := RenderDockerfile(&buf, t.TempDir(), "src", &config.Config{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no `build` section")
+}
+
+func TestRenderDockerfile_RuntimeVersion(t *testing.T) {
+	previous := ClayVersion
+	t.Cleanup(func() { ClayVersion = previous })
+	ClayVersion = "1.5.0"
+
+	const cliVersionInstall = "RUN uv pip install --system --no-cache \\\n    pixxel-clay==1.5.0 \\\n    -r requirements.txt\n"
+	const projectVersionInstall = "RUN uv pip install --system --no-cache \\\n    -r requirements.txt\n"
+
+	tests := []struct {
+		name, requirements, want string
+	}{
+		{"exact version", "numpy\npixxel-clay==1.4.0\n", projectVersionInstall},
+		{"release candidate", "pixxel-clay==1.6.0rc1\n", projectVersionInstall},
+		{"other spelling and spaces", "  Pixxel_Clay == 1.4.0  \n", projectVersionInstall},
+		{"comment after the version", "pixxel-clay==1.4.0 # tested; do not change\n", projectVersionInstall},
+		{"Windows line endings", "numpy\r\npixxel-clay==1.4.0\r\n", projectVersionInstall},
+		{"lockfile with hashes", "pixxel-clay==1.4.0 \\\n    --hash=sha256:aa \\\n    --hash=sha256:bb\n    # via -r requirements.in\n", projectVersionInstall},
+
+		{"not listed", "numpy\n", cliVersionInstall},
+		{"no version", "pixxel-clay\npixxel-datatypes==1.1.0\n", cliVersionInstall},
+		{"minimum version", "pixxel-clay>=1.2.0\n", cliVersionInstall},
+		{"wildcard", "pixxel-clay==1.*\n", cliVersionInstall},
+		{"several conditions", "pixxel-clay==1.4.0,!=1.4.1\n", cliVersionInstall},
+		{"marker", "pixxel-clay==1.4.0; python_version < \"3.10\"\n", cliVersionInstall},
+		{"marker in a lockfile", "pixxel-clay==1.4.0 ; python_version < \"3.10\" \\\n    --hash=sha256:aa\n", cliVersionInstall},
+		{"commented out", "# pixxel-clay==1.4.0\n", cliVersionInstall},
+		{"other package", "my-pixxel-clay==1.4.0\npixxel-clay-extras==1.4.0\n", cliVersionInstall},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			projectDir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(projectDir, "requirements.txt"), []byte(tt.requirements), 0o644))
+
+			var buf bytes.Buffer
+			cfg := &config.Config{Bulid: &config.Build{DependencyFile: "requirements.txt"}}
+			require.NoError(t, RenderDockerfile(&buf, projectDir, "src", cfg))
+
+			assert.Contains(t, buf.String(), tt.want)
+		})
+	}
+
+	t.Run("missing requirements file", func(t *testing.T) {
+		var buf bytes.Buffer
+		cfg := &config.Config{Bulid: &config.Build{DependencyFile: "requirements.txt"}}
+		require.NoError(t, RenderDockerfile(&buf, t.TempDir(), "src", cfg))
+		assert.Contains(t, buf.String(), cliVersionInstall)
+	})
+}
+
+func TestRenderDockerfile_CondaRuntimeVersion(t *testing.T) {
+	previous := ClayVersion
+	t.Cleanup(func() { ClayVersion = previous })
+	ClayVersion = "1.5.0"
+
+	const cliVersionInstall = "USER root\n\nRUN uv pip install --system --no-cache \\\n    pixxel-clay==1.5.0\n\nRUN apt-get update"
+	const projectVersionInstall = "USER root\n\nRUN apt-get update"
+
+	tests := []struct {
+		name, condaFile, want string
+	}{
+		{"exact version", "dependencies:\n  - pip\n  - pip:\n    - numpy\n    - pixxel-clay==1.4.0\n", projectVersionInstall},
+		{"quoted, with a comment", "dependencies:\n  - pip:\n    - \"pixxel-clay==1.4.0\" # tested\n", projectVersionInstall},
+		{"inline list", "dependencies: [pip, {pip: [pixxel_clay==1.4.0]}]\n", projectVersionInstall},
+
+		{"no pip list", "dependencies:\n  - gdal=3.6.2\n", cliVersionInstall},
+		{"no version", "dependencies:\n  - pip:\n    - pixxel-clay\n", cliVersionInstall},
+		{"commented out", "dependencies:\n  - pip:\n    - numpy\n    # - pixxel-clay==1.4.0\n", cliVersionInstall},
+		{"outside the pip list", "dependencies:\n  - pixxel-clay==1.4.0\n", cliVersionInstall},
+		{"not YAML", "dependencies: [\n", cliVersionInstall},
+		{"empty", "", cliVersionInstall},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			projectDir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(projectDir, "conda.yaml"), []byte(tt.condaFile), 0o644))
+
+			var buf bytes.Buffer
+			cfg := &config.Config{Bulid: &config.Build{DependencyFile: "conda.yaml", Conda: true}}
+			require.NoError(t, RenderDockerfile(&buf, projectDir, "src", cfg))
+
+			assert.Contains(t, buf.String(), tt.want)
+		})
+	}
 }
 
 func TestRenderDockerfile_PythonVersion(t *testing.T) {
@@ -229,7 +317,7 @@ func TestRenderDockerfile_PythonVersion(t *testing.T) {
 			cfg := &config.Config{Bulid: &config.Build{PythonVersion: tt.version, DependencyFile: "requirements.txt"}}
 
 			var buf bytes.Buffer
-			err := RenderDockerfile(&buf, "src", cfg)
+			err := RenderDockerfile(&buf, t.TempDir(), "src", cfg)
 			if tt.wantErr {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), "build.python-version")
@@ -247,7 +335,7 @@ func renderBuild(t *testing.T, build *config.Build) (string, error) {
 	t.Helper()
 	build.DependencyFile = "requirements.txt"
 	var buf bytes.Buffer
-	err := RenderDockerfile(&buf, "src", &config.Config{Bulid: build})
+	err := RenderDockerfile(&buf, t.TempDir(), "src", &config.Config{Bulid: build})
 	return buf.String(), err
 }
 
@@ -443,6 +531,7 @@ func TestSaveOutputs_FailsWithoutAnOutputsObject(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "rebuild it with 'clay build'")
+			assert.Contains(t, err.Error(), "pixxel-clay version in the requirements file")
 			assert.NoFileExists(t, filepath.Join(dir, "outputs.json"))
 		})
 	}

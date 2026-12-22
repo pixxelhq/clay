@@ -65,6 +65,18 @@ clay run {{.Slug}}:v0.0.1 --input input1=starting-point --input input2=5
   image.
 
 `pixxel-clay` has no version in `requirements.txt`: the image gets the version
-of the `clay` CLI that builds it. Do not add a version there, or the build
-fails after a CLI upgrade. To use the same version locally, run
+of the `clay` CLI that builds it. To use the same version locally, run
 `pip install pixxel-clay==<version>` with the version from `clay --version`.
+{{- if .WithConda}}
+To keep one version after a CLI upgrade, set it in the `dependencies` of
+`conda.yaml`:
+
+```yaml
+  - pip
+  - pip:
+    - pixxel-clay==<version>
+```
+{{- else}}
+To keep one version after a CLI upgrade, set it in `requirements.txt`:
+`pixxel-clay==<version>`.
+{{- end}}

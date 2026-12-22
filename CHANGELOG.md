@@ -6,6 +6,13 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 
 ## Unreleased
 ### New Features
+- `pixxel-clay==<version>` in the `build.requirements` file, or in the `pip`
+  list of the conda file, sets the Clay runtime version in the image. Before,
+  the build failed unless it was the version of the CLI; with `conda: true`,
+  the version of the CLI replaced it, so a conda block with such a line now
+  gets the version it names. Without an exact version, the image gets the
+  version of the CLI, as before. The spec page explains how to build from a
+  lockfile.
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
   `<name>:<version>` from `clay.yaml` as `<host>/<name>:<version>` and pushes
   it, as `clay publish` does. `clay push <image>` with a full image name no
