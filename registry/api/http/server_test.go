@@ -2,11 +2,13 @@ package http
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/pixxelhq/clay/registry/config"
 	mock_store "github.com/pixxelhq/clay/registry/internal/store/mock"
@@ -115,6 +117,26 @@ func TestHealthzIsUnavailableWhenTheDatabaseDoesNotAnswer(t *testing.T) {
 	recorder := get(newHealthServer(t, errors.New("connection refused")), "/healthz")
 	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
 	assert.JSONEq(t, `{"status":"unavailable"}`, recorder.Body.String())
+}
+
+func TestConfigureStoreStopsWhenTheDatabaseDoesNotAnswer(t *testing.T) {
+	silentDB, err := net.Listen("tcp", testDBHost+":0")
+	require.NoError(t, err)
+	t.Cleanup(func() { silentDB.Close() })
+
+	svr := newUnreachableDBServer(t)
+	svr.Cfg.DBPort = silentDB.Addr().(*net.TCPAddr).Port
+
+	result := make(chan error, 1)
+	go func() { result <- svr.ConfigureStore() }()
+
+	select {
+	case err := <-result:
+		assertNoCredentials(t, err)
+		assert.Contains(t, err.Error(), "i/o timeout")
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting for a database that does not answer")
+	}
 }
 
 func TestServerRunsInReleaseModeByDefault(t *testing.T) {
