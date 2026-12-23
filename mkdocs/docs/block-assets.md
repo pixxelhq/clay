@@ -5,7 +5,7 @@ order: 8
 
 # Block Assets Management
 
-Clay's `block assets` commands let you upload, list, and download files associated with your blocks in AWS S3. Every command takes a single `--url` flag that names a complete storage location. Only AWS S3 is supported.
+Clay's `block assets` commands let you upload, list, and download files associated with your blocks in AWS S3, or in MinIO and other S3-compatible stores. Every command takes a single `--url` flag that names a complete storage location.
 
 ## Overview
 
@@ -21,13 +21,18 @@ Block assets are any files a block needs to function, such as:
 
 All four commands (`upload`, `upload-catalog`, `list`, `download`) take a single `--url <storage-url>` flag. For `upload`, `upload-catalog` and `list` it points at the folder. For `download` it points at the file.
 
-Only AWS S3 virtual-hosted HTTPS URLs are supported:
+Two URL forms are supported:
 
 ```
+s3://<bucket>/<prefix>/
 https://<bucket>.s3.<region>.amazonaws.com/<prefix>/
 ```
 
-The bucket and region are parsed out of the host. The region must be in the URL. Bucket names that contain dots are rejected. `s3://` URIs, other hosts, path-style URLs (`https://s3.<region>.amazonaws.com/<bucket>/...`), hosts without a region (`<bucket>.s3.amazonaws.com`) and URLs with a query string or fragment return an error.
+An `s3://` URL takes its region from `AWS_REGION` or your AWS profile; without one, the command fails with `MissingRegion`. When `AWS_ENDPOINT_URL` is set, an `s3://` URL goes to that endpoint, such as MinIO at `http://localhost:9000`, as it does in the block at run time. With an endpoint and no region, the region is `us-east-1`, which is also what the block uses at run time.
+
+An `https://` URL is always AWS. The bucket and region are parsed out of the host, and `AWS_ENDPOINT_URL` is not used. Bucket names that contain dots, other hosts, path-style URLs (`https://s3.<region>.amazonaws.com/<bucket>/...`) and hosts without a region (`<bucket>.s3.amazonaws.com`) return an error.
+
+URLs with a query string or fragment return an error. `upload-catalog` takes only the `https://` form, because the catalog it publishes lists the media by their public URLs.
 
 ## Commands
 
@@ -122,7 +127,7 @@ Clay uses the standard AWS SDK credential chain. Configure credentials with any 
 
 3. **IAM role:** used automatically when running on EC2 / ECS / EKS.
 
-The region always comes from the `--url` host. `AWS_REGION` is not needed.
+With an `https://` URL, the region comes from the `--url` host and `AWS_REGION` is not needed. With an `s3://` URL, set `AWS_REGION` or use a profile that has a region, unless `AWS_ENDPOINT_URL` is set.
 
 ## Best Practices
 
@@ -135,10 +140,13 @@ The region always comes from the `--url` host. `AWS_REGION` is not needed.
 ## Troubleshooting
 
 **`unsupported storage URL scheme` / `unsupported storage URL host`**
-Only AWS S3 virtual-hosted HTTPS URLs are supported. Form: `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/`. Bucket names with dots do not match this form.
+Use `s3://<bucket>/<prefix>/` or `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/`. Bucket names with dots do not match the `https://` form; use `s3://` for them.
 
-**`use the HTTPS form https://<bucket>.s3.<region>.amazonaws.com/<prefix>`**
-You passed an `s3://` URI. Put the bucket and region in the HTTPS host instead.
+**`MissingRegion: could not find region configuration`**
+An `s3://` URL on AWS needs a region. Set `AWS_REGION`, or use the `https://` form, which has the region in the host.
+
+**`upload-catalog needs an https:// --url`**
+Use the `https://` form, so the catalog lists media URLs that a browser can open.
 
 **`asset not found`**
 Verify `--url` exactly matches the remote path and is case-sensitive.

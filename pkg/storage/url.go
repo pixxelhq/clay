@@ -3,6 +3,7 @@ package storage
 import (
 	"fmt"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 )
@@ -18,26 +19,29 @@ var s3HostPattern = regexp.MustCompile(`^(?P<bucket>[^.]+)\.s3\.(?P<region>[^.]+
 // ProviderFromURL parses a complete storage URL and returns a configured
 // Provider along with the remote key path extracted from the URL.
 //
-// Supported form:
+// Supported forms:
 //
 //	https://<bucket>.s3.<region>.amazonaws.com/<prefix>
+//	s3://<bucket>/<prefix>
 //
-// s3:// URIs and other schemes are explicitly unsupported. To add another
-// backend, add a case to the switch below.
+// An s3:// URL takes its region from the AWS SDK (AWS_REGION or the profile)
+// and its endpoint from AWS_ENDPOINT_URL, for MinIO and other S3-compatible
+// stores. With an endpoint and no region, the region is us-east-1. To add another backend, add a case to the switch below.
 func ProviderFromURL(rawURL string) (Provider, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, "", fmt.Errorf("invalid storage URL %q: %w", rawURL, err)
 	}
 
+	if u.RawQuery != "" {
+		return nil, "", fmt.Errorf("storage URL %q must not include a query string", rawURL)
+	}
+	if u.Fragment != "" {
+		return nil, "", fmt.Errorf("storage URL %q must not include a fragment", rawURL)
+	}
+
 	switch strings.ToLower(u.Scheme) {
 	case "https":
-		if u.RawQuery != "" {
-			return nil, "", fmt.Errorf("storage URL %q must not include a query string", rawURL)
-		}
-		if u.Fragment != "" {
-			return nil, "", fmt.Errorf("storage URL %q must not include a fragment", rawURL)
-		}
 		match := s3HostPattern.FindStringSubmatch(u.Host)
 		if match == nil {
 			return nil, "", fmt.Errorf(
@@ -55,11 +59,17 @@ func ProviderFromURL(rawURL string) (Provider, string, error) {
 		return provider, prefix, nil
 
 	case "s3":
-		return nil, "", fmt.Errorf(
-			"use the HTTPS form https://<bucket>.s3.<region>.amazonaws.com/<prefix>",
-		)
+		if u.Host == "" {
+			return nil, "", fmt.Errorf("storage URL %q has no bucket (expected s3://<bucket>/<prefix>)", rawURL)
+		}
+		prefix := strings.TrimPrefix(u.Path, "/")
+		provider, err := NewS3Provider(S3Config{Bucket: u.Host, Endpoint: os.Getenv("AWS_ENDPOINT_URL")})
+		if err != nil {
+			return nil, "", err
+		}
+		return provider, prefix, nil
 
 	default:
-		return nil, "", fmt.Errorf("unsupported storage URL scheme %q (expected https)", u.Scheme)
+		return nil, "", fmt.Errorf("unsupported storage URL scheme %q (expected s3 or https)", u.Scheme)
 	}
 }

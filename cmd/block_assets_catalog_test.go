@@ -245,3 +245,13 @@ func TestUploadFile_StorageFailureHintsAtCredentialsAndURL(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, "failed to upload a.txt: no credentials in chain\nhint: "+hintStorageAccess, err.Error())
 }
+
+func TestRunBlockAssetsUploadCatalog_RejectsS3URL(t *testing.T) {
+	saveFlags(t)
+	storageURL = "s3://bkt/my-block/v1/"
+
+	err := runBlockAssetsUploadCatalog(nil, nil)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "upload-catalog needs an https:// --url")
+}

@@ -26,10 +26,15 @@ func BlockAssetsCmd() *cobra.Command {
 		Short: "Manage block assets in cloud storage",
 		Long: `Upload, list, and download assets associated with blocks in cloud storage.
 
-Currently only AWS S3 is supported. Storage targets are identified by an
-HTTPS URL of the form:
+Storage targets are S3 URLs of either form:
 
+  s3://<bucket>/<prefix>
   https://<bucket>.s3.<region>.amazonaws.com/<prefix>
+
+An s3:// URL takes its region from AWS_REGION or the profile. Set
+AWS_ENDPOINT_URL to use it with MinIO or another S3-compatible store;
+the region is then us-east-1 unless you set one.
+upload-catalog needs the https:// form.
 
 AWS credentials are read from the standard AWS SDK chain: environment
 variables (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY), AWS_PROFILE,
@@ -251,6 +256,9 @@ func runBlockAssetsUploadCatalog(cmd *cobra.Command, args []string) error {
 	}
 	ctx := context.Background()
 
+	if strings.HasPrefix(strings.ToLower(storageURL), "s3://") {
+		return fmt.Errorf("upload-catalog needs an https:// --url, because the catalog lists the media by their public URLs: use https://<bucket>.s3.<region>.amazonaws.com/<prefix>")
+	}
 	provider, remotePrefix, err := storage.ProviderFromURL(storageURL)
 	if err != nil {
 		return err

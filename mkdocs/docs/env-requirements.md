@@ -312,8 +312,8 @@ export REMOTE_INPUT_PATH="s3://my-bucket/block-inputs/run-123/"
   variables. Set it with `-e`, not in the `env` section of `clay.yaml`: Clay downloads the
   `--input-file` file before it applies `env`. `clay run` starts the container without a
   `--network` option, so use a host that the container can reach, such as
-  `host.docker.internal` on Docker Desktop, not `localhost`. `clay block assets` does not use
-  it and accepts AWS S3 URLs only.
+  `host.docker.internal` on Docker Desktop, not `localhost`. `clay block assets` uses it
+  for `s3://` URLs too.
 
 ***
 
