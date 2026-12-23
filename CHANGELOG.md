@@ -96,6 +96,14 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
   `https://`, and a URL without a host, such as `http:/localhost:8089`, gets
   that error instead of "cannot reach". A value of only spaces counts as
   unset.
+- The registry's `/ping` returns `{"status": "ok"}` instead of the text
+  `"{pong}"`. It does not check the database.
+- The registry runs gin in release mode, so its logs no longer have gin's
+  debug warnings. Set `GIN_MODE=debug` to get them back.
+- A failed migration stops the registry and is no longer rolled back. The
+  rollback could run the down migration of the last migration that had
+  worked, such as dropping `catalog_url` and its data, and the registry then
+  started on the older schema.
 - An input with a numeric `default:` in `clay.yaml` no longer crashes the
   block, and a run with no input gives "missing required input" instead of
   `KeyError: 'format'`.

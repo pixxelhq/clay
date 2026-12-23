@@ -7,6 +7,7 @@ import (
 	llog "log"
 	"net"
 	"net/http"
+	"os"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -34,6 +35,9 @@ type Server struct {
 }
 
 func NewServer() *Server {
+	if os.Getenv(gin.EnvGinMode) == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	return &Server{
 		Router: gin.Default(),
 	}
@@ -48,6 +52,7 @@ func (svr *Server) Init() {
 		svr.ConfigureStore,
 		svr.ConfigureService,
 		svr.MapRoutes,
+		svr.MapHealthRoutes,
 		svr.ConfigureSwagger,
 		svr.ConfigureMetric,
 	)
@@ -68,7 +73,7 @@ func (svr *Server) InitLogger() error {
 }
 
 func (svr *Server) dsn() string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", svr.Cfg.DBUserName, svr.Cfg.DBPassword, svr.Cfg.DBHost, svr.Cfg.DBPort, svr.Cfg.DBName)
+	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable&connect_timeout=2", svr.Cfg.DBUserName, svr.Cfg.DBPassword, svr.Cfg.DBHost, svr.Cfg.DBPort, svr.Cfg.DBName)
 }
 
 func (svr *Server) dbConnError(err error) error {
@@ -112,13 +117,10 @@ func (svr *Server) RunMigration() error {
 		return svr.dbConnError(err)
 	}
 
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		log.Errorf("error running migration: %v\n", err)
-		log.Info("rolling back migration due to above failure")
-		if rbErr := m.Steps(-1); rbErr != nil {
-			log.Errorf("error rolling back migration: %v\n", rbErr)
-			return rbErr
-		}
+	defer m.Close()
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("running migrations: %w", err)
 	}
 
 	return nil
@@ -156,10 +158,13 @@ func requireFn(fns ...func() error) {
 	}
 }
 
-func (svr *Server) Start() error {
+func (svr *Server) MapHealthRoutes() error {
 	svr.Router.GET("/ping", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, `{pong}`)
+		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
+	return nil
+}
 
+func (svr *Server) Start() error {
 	return svr.Router.Run(fmt.Sprintf(":%d", svr.Cfg.HTTPPort))
 }
