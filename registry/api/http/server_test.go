@@ -1,7 +1,6 @@
 package http
 
 import (
-	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -11,12 +10,10 @@ import (
 	"time"
 
 	"github.com/pixxelhq/clay/registry/config"
-	mock_store "github.com/pixxelhq/clay/registry/internal/store/mock"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 )
 
 const (
@@ -85,38 +82,15 @@ func TestDBConnErrorDropsUnknownErrors(t *testing.T) {
 	assert.EqualError(t, err, `cannot connect to database "clay_test_db" on host "127.0.0.1": unknown error`)
 }
 
-func newHealthServer(t *testing.T, pingErr error) *Server {
-	t.Helper()
-	store := mock_store.NewMockStore(gomock.NewController(t))
-	store.EXPECT().Ping(gomock.Any()).Return(pingErr).AnyTimes()
+func TestPingDoesNotNeedTheDatabase(t *testing.T) {
 	svr := NewServer()
-	svr.Store = store
 	require.NoError(t, svr.MapHealthRoutes())
-	return svr
-}
 
-func get(svr *Server, path string) *httptest.ResponseRecorder {
 	recorder := httptest.NewRecorder()
-	svr.Router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
-	return recorder
-}
+	svr.Router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/ping", nil))
 
-func TestPingDoesNotCheckTheDatabase(t *testing.T) {
-	recorder := get(newHealthServer(t, errors.New("connection refused")), "/ping")
 	assert.Equal(t, http.StatusOK, recorder.Code)
 	assert.JSONEq(t, `{"status":"ok"}`, recorder.Body.String())
-}
-
-func TestHealthzIsOKWhenTheDatabaseAnswers(t *testing.T) {
-	recorder := get(newHealthServer(t, nil), "/healthz")
-	assert.Equal(t, http.StatusOK, recorder.Code)
-	assert.JSONEq(t, `{"status":"ok"}`, recorder.Body.String())
-}
-
-func TestHealthzIsUnavailableWhenTheDatabaseDoesNotAnswer(t *testing.T) {
-	recorder := get(newHealthServer(t, errors.New("connection refused")), "/healthz")
-	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
-	assert.JSONEq(t, `{"status":"unavailable"}`, recorder.Body.String())
 }
 
 func TestConfigureStoreStopsWhenTheDatabaseDoesNotAnswer(t *testing.T) {

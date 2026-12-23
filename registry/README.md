@@ -89,13 +89,8 @@ Once the service is running, the Swagger UI is available at
 
 If the database cannot be reached when the server starts, the server exits.
 
-Health endpoints:
-
-- `GET /ping` returns `{"status": "ok"}`. It does not check the database; use
-  it for a liveness probe.
-- `GET /healthz` returns `{"status": "ok"}` when the database can be reached,
-  and 503 with `{"status": "unavailable"}` when it cannot. Use it for a
-  readiness probe.
+`GET /ping` returns `{"status": "ok"}`. It does not check the database; use it
+for liveness and readiness probes.
 
 The server runs gin in release mode. Set `GIN_MODE=debug` for gin's debug
 output.

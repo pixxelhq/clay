@@ -162,13 +162,6 @@ func (svr *Server) MapHealthRoutes() error {
 	svr.Router.GET("/ping", func(ctx *gin.Context) {
 		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
-	svr.Router.GET("/healthz", func(ctx *gin.Context) {
-		if err := svr.Store.Ping(ctx.Request.Context()); err != nil {
-			ctx.JSON(http.StatusServiceUnavailable, gin.H{"status": "unavailable"})
-			return
-		}
-		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
 	return nil
 }
 
