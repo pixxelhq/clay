@@ -32,7 +32,8 @@ Storage targets are S3 URLs of either form:
   https://<bucket>.s3.<region>.amazonaws.com/<prefix>
 
 An s3:// URL takes its region from AWS_REGION or the profile. Set
-AWS_ENDPOINT_URL to use it with MinIO or another S3-compatible store.
+AWS_ENDPOINT_URL to use it with MinIO or another S3-compatible store;
+the region is then us-east-1 unless you set one.
 upload-catalog needs the https:// form.
 
 AWS credentials are read from the standard AWS SDK chain: environment

@@ -26,7 +26,7 @@ var s3HostPattern = regexp.MustCompile(`^(?P<bucket>[^.]+)\.s3\.(?P<region>[^.]+
 //
 // An s3:// URL takes its region from the AWS SDK (AWS_REGION or the profile)
 // and its endpoint from AWS_ENDPOINT_URL, for MinIO and other S3-compatible
-// stores. To add another backend, add a case to the switch below.
+// stores. With an endpoint and no region, the region is us-east-1. To add another backend, add a case to the switch below.
 func ProviderFromURL(rawURL string) (Provider, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {

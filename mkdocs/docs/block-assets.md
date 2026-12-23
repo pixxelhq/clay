@@ -28,7 +28,7 @@ s3://<bucket>/<prefix>/
 https://<bucket>.s3.<region>.amazonaws.com/<prefix>/
 ```
 
-An `s3://` URL takes its region from `AWS_REGION` or your AWS profile; without one, the command fails with `MissingRegion`. When `AWS_ENDPOINT_URL` is set, an `s3://` URL goes to that endpoint, such as MinIO at `http://localhost:9000`, as it does in the block at run time.
+An `s3://` URL takes its region from `AWS_REGION` or your AWS profile; without one, the command fails with `MissingRegion`. When `AWS_ENDPOINT_URL` is set, an `s3://` URL goes to that endpoint, such as MinIO at `http://localhost:9000`, as it does in the block at run time. With an endpoint and no region, the region is `us-east-1`, which is also what the block uses at run time.
 
 An `https://` URL is always AWS. The bucket and region are parsed out of the host, and `AWS_ENDPOINT_URL` is not used. Bucket names that contain dots, other hosts, path-style URLs (`https://s3.<region>.amazonaws.com/<bucket>/...`) and hosts without a region (`<bucket>.s3.amazonaws.com`) return an error.
 
@@ -127,7 +127,7 @@ Clay uses the standard AWS SDK credential chain. Configure credentials with any 
 
 3. **IAM role:** used automatically when running on EC2 / ECS / EKS.
 
-With an `https://` URL, the region comes from the `--url` host and `AWS_REGION` is not needed. With an `s3://` URL, set `AWS_REGION` or use a profile that has a region.
+With an `https://` URL, the region comes from the `--url` host and `AWS_REGION` is not needed. With an `s3://` URL, set `AWS_REGION` or use a profile that has a region, unless `AWS_ENDPOINT_URL` is set.
 
 ## Best Practices
 
@@ -143,7 +143,7 @@ With an `https://` URL, the region comes from the `--url` host and `AWS_REGION` 
 Use `s3://<bucket>/<prefix>/` or `https://<bucket>.s3.<region>.amazonaws.com/<prefix>/`. Bucket names with dots do not match the `https://` form; use `s3://` for them.
 
 **`MissingRegion: could not find region configuration`**
-An `s3://` URL needs a region. Set `AWS_REGION`, or use the `https://` form, which has the region in the host.
+An `s3://` URL on AWS needs a region. Set `AWS_REGION`, or use the `https://` form, which has the region in the host.
 
 **`upload-catalog needs an https:// --url`**
 Use the `https://` form, so the catalog lists media URLs that a browser can open.

@@ -68,7 +68,7 @@ s3://<bucket>/<prefix>/
 https://<bucket>.s3.<region>.amazonaws.com/<prefix>/
 ```
 
-An `s3://` URL takes its region from `AWS_REGION` and its endpoint from `AWS_ENDPOINT_URL`, if set. In the `https://` form, the bucket and region are parsed from the hostname, and bucket names with dots are not supported. `upload-catalog` takes only the `https://` form.
+An `s3://` URL takes its region from `AWS_REGION` or your AWS profile, and its endpoint from `AWS_ENDPOINT_URL`, if set. With an endpoint and no region, the region is `us-east-1`. In the `https://` form, the bucket and region are parsed from the hostname, and bucket names with dots are not supported. `upload-catalog` takes only the `https://` form.
 
 ## Authentication
 
@@ -84,7 +84,7 @@ Or use AWS CLI configuration, or a named profile with `AWS_PROFILE` (SSO profile
 aws configure
 ```
 
-The region comes from the `--url` host. `AWS_REGION` is not needed.
+With an `https://` URL, the region comes from the `--url` host and `AWS_REGION` is not needed. With an `s3://` URL, set `AWS_REGION` or use a profile that has a region, unless `AWS_ENDPOINT_URL` is set.
 
 ## Best Practices
 

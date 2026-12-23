@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/aws/aws-sdk-go/aws"
@@ -54,6 +55,46 @@ func TestProviderFromURL_S3UsesTheEndpointFromTheEnvironment(t *testing.T) {
 	cfg := s3ClientConfig(t, provider)
 	assert.Equal(t, "http://localhost:9000", aws.StringValue(cfg.Endpoint))
 	assert.True(t, aws.BoolValue(cfg.S3ForcePathStyle))
+}
+
+func withoutARegion(t *testing.T) {
+	t.Helper()
+	t.Setenv("AWS_REGION", "")
+	t.Setenv("AWS_DEFAULT_REGION", "")
+	t.Setenv("AWS_PROFILE", "")
+	t.Setenv("AWS_CONFIG_FILE", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", filepath.Join(t.TempDir(), "credentials"))
+}
+
+func TestProviderFromURL_S3WithAnEndpointAndNoRegionUsesUSEast1(t *testing.T) {
+	withoutARegion(t)
+	t.Setenv("AWS_ENDPOINT_URL", "http://localhost:9000")
+
+	provider, _, err := ProviderFromURL("s3://my-bucket/prefix")
+	require.NoError(t, err)
+
+	assert.Equal(t, "us-east-1", aws.StringValue(s3ClientConfig(t, provider).Region))
+}
+
+func TestProviderFromURL_S3WithAnEndpointKeepsTheRegionFromTheEnvironment(t *testing.T) {
+	withoutARegion(t)
+	t.Setenv("AWS_ENDPOINT_URL", "http://localhost:9000")
+	t.Setenv("AWS_REGION", "eu-west-1")
+
+	provider, _, err := ProviderFromURL("s3://my-bucket/prefix")
+	require.NoError(t, err)
+
+	assert.Equal(t, "eu-west-1", aws.StringValue(s3ClientConfig(t, provider).Region))
+}
+
+func TestProviderFromURL_S3WithoutAnEndpointSetsNoRegion(t *testing.T) {
+	withoutARegion(t)
+	t.Setenv("AWS_ENDPOINT_URL", "")
+
+	provider, _, err := ProviderFromURL("s3://my-bucket/prefix")
+	require.NoError(t, err)
+
+	assert.Empty(t, aws.StringValue(s3ClientConfig(t, provider).Region))
 }
 
 func TestProviderFromURL_S3WithoutAnEndpointUsesAWS(t *testing.T) {

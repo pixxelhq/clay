@@ -21,6 +21,10 @@ type S3Config struct {
 	Endpoint string
 }
 
+// boto3 signs with this region when none is configured, so a custom endpoint
+// gets the same requests from the CLI as from the block at run time.
+const regionForEndpointWithoutOne = "us-east-1"
+
 // s3Client interface for testing
 type s3Client interface {
 	HeadObjectWithContext(ctx context.Context, input *s3.HeadObjectInput, opts ...request.Option) (*s3.HeadObjectOutput, error)
@@ -55,6 +59,9 @@ func NewS3Provider(config S3Config) (*S3Provider, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create AWS session: %w", err)
+	}
+	if config.Endpoint != "" && aws.StringValue(sess.Config.Region) == "" {
+		sess = sess.Copy(&aws.Config{Region: aws.String(regionForEndpointWithoutOne)})
 	}
 
 	return &S3Provider{

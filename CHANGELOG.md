@@ -9,7 +9,8 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/). 
 - `clay block assets` takes `s3://<bucket>/<prefix>` URLs, as the block does
   at run time. With `AWS_ENDPOINT_URL` set, they go to that endpoint, so the
   asset commands work with MinIO and other S3-compatible stores. The region
-  comes from `AWS_REGION` or the profile. The `https://` AWS form is
+  comes from `AWS_REGION` or the profile; with `AWS_ENDPOINT_URL` set and no
+  region, it is `us-east-1`, as in boto3. The `https://` AWS form is
   unchanged and does not use `AWS_ENDPOINT_URL`. `upload-catalog` still takes
   only the `https://` form, because the catalog lists public media URLs.
 - `clay push --docker-registry <host>` (or `CLAY_DOCKER_REGISTRY`) tags
